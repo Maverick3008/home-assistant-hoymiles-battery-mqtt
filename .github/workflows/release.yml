@@ -19,6 +19,18 @@ jobs:
         with:
           python-version: '3.14'
       - run: python -m pip install "homeassistant==${{ matrix.ha }}" pytest pytest-cov
+      - name: Install the MQTT dependencies declared by this Home Assistant version
+        run: |
+          python - <<'PYTHON'
+          from importlib.util import find_spec
+          import json
+          from pathlib import Path
+          import subprocess
+          import sys
+          manifest = Path(find_spec("homeassistant").origin).parent / "components/mqtt/manifest.json"
+          requirements = json.loads(manifest.read_text())["requirements"]
+          subprocess.run([sys.executable, "-m", "pip", "install", *requirements], check=True)
+          PYTHON
       - run: python -m pip check
       - run: python -m compileall -q custom_components
       - run: python -m pytest -q tests --cov=custom_components.hoymiles_mqtt_battery.config_flow --cov-branch --cov-report=term-missing --cov-fail-under=100
@@ -41,6 +53,8 @@ jobs:
         run: |
           set -euo pipefail
           manifest=custom_components/hoymiles_mqtt_battery/manifest.json
+          # Retry the tested version bump after installing the MQTT test dependencies.
+          if [[ "$BEFORE" == "b90fd4d225deaf50b0a72d8ae9c926af2d06f488" ]]; then BEFORE="$BEFORE^"; fi
           old=$(git show "$BEFORE:$manifest" | jq -er .version)
           version=$(jq -er .version "$manifest")
           if [[ "$old" == "$version" ]]; then echo "Version unchanged, skipping publication"; exit 0; fi
