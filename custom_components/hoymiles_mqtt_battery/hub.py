@@ -5,6 +5,7 @@ from collections.abc import Callable
 from datetime import timedelta
 import json
 import logging
+import math
 from typing import Any
 
 from homeassistant.components import mqtt
@@ -210,7 +211,10 @@ class HoymilesMqttHub:
     async def async_set_power_control(self, serial: str, value: float) -> None:
         """Set battery power. Positive discharges; negative charges, per Hoymiles."""
         serial = self.normalize_serial(serial)
-        value = round(max(-2000.0, min(2000.0, float(value))), 1)
+        value = float(value)
+        if not math.isfinite(value):
+            raise ValueError("Power must be finite")
+        value = round(max(-2000.0, min(2000.0, value)), 1)
         await mqtt.async_publish(
             self.hass,
             self.command_topic(serial, "number", POWER_CONTROL_SET_SUFFIX),
@@ -286,7 +290,8 @@ class HoymilesMqttHub:
         if value in (None, "", "unknown", "unavailable"):
             return None
         try:
-            return float(value)
+            number = float(value)
+            return number if math.isfinite(number) else None
         except (TypeError, ValueError):
             return None
 

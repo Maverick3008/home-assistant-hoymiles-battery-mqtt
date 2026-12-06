@@ -19,7 +19,7 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up one EMS mode select per configured battery."""
-    hub: HoymilesMqttHub = hass.data[DOMAIN][entry.entry_id][DATA_HUB]
+    hub: HoymilesMqttHub = entry.runtime_data
     async_add_entities(HoymilesEmsModeSelect(hub, battery["serial"]) for battery in hub.batteries)
 
 

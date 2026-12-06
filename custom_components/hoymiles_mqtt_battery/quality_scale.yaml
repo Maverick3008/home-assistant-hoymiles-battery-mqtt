@@ -1,0 +1,22 @@
+# Bronze self-assessment, not an official rating.
+rules:
+  action-setup: {status: exempt, comment: No custom actions}
+  appropriate-polling: done
+  brands: done
+  common-modules: done
+  config-flow: done
+  config-flow-test-coverage: done
+  dependency-transparency: done
+  docs-actions: {status: exempt, comment: No custom actions}
+  docs-conditions: {status: exempt, comment: No custom conditions}
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  docs-triggers: {status: exempt, comment: No custom triggers}
+  entity-event-setup: done
+  entity-unique-id: todo
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure: todo
+  test-before-setup: done
+  unique-config-entry: todo

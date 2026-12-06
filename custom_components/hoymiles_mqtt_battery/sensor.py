@@ -45,7 +45,7 @@ GROUP_DESCS = (
 )
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
-    hub = hass.data[DOMAIN][entry.entry_id][DATA_HUB]
+    hub = entry.runtime_data
     config = hub.config
     entities = []
     for battery in hub.batteries:

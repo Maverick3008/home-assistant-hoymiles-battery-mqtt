@@ -1,10 +1,12 @@
 """Config flow for Hoymiles MQTT Battery."""
 from __future__ import annotations
+import math
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 from .const import *
+from .hub import HoymilesMqttHub
 
 def battery_schema(defaults=None):
     d=defaults or {}
@@ -26,6 +28,19 @@ def global_schema(defaults=None):
         vol.Optional(CONF_ENABLE_DIAGNOSTICS, default=d.get(CONF_ENABLE_DIAGNOSTICS,True)): bool,
     })
 
+def _battery_error(data, existing):
+    serial = HoymilesMqttHub.normalize_serial(data[CONF_SERIAL]).strip()
+    data[CONF_SERIAL] = serial
+    if not serial or any(char in serial for char in "/+#"):
+        return "invalid_serial"
+    if any(HoymilesMqttHub.normalize_serial(b[CONF_SERIAL]) == serial for b in existing):
+        return "duplicate_serial"
+    capacity = float(data[CONF_CAPACITY_KWH])
+    if not math.isfinite(capacity) or capacity <= 0:
+        return "invalid_capacity"
+    return None
+
+
 class Flow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION=1
     def __init__(self): self.data={}; self.batteries=[]
@@ -34,7 +49,9 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_show_form(step_id="user",data_schema=global_schema())
     async def async_step_battery(self,user_input=None):
         if user_input is not None:
-            serial=str(user_input[CONF_SERIAL]).replace("MSA-","").strip()
+            if error := _battery_error(user_input, self.batteries):
+                return self.async_show_form(step_id="battery", data_schema=battery_schema(user_input), errors={"base": error})
+            serial = user_input[CONF_SERIAL]
             await self.async_set_unique_id(f"hoymiles_mqtt_battery_{serial}"); self._abort_if_unique_id_configured()
             user_input[CONF_SERIAL]=serial; self.batteries.append(user_input); self.data[CONF_BATTERIES]=self.batteries
             return self.async_create_entry(title=self.data.get(CONF_GROUP_NAME,DEFAULT_GROUP_NAME),data=self.data)
@@ -56,7 +73,11 @@ class OptionsFlow(config_entries.OptionsFlow):
             self.config[CONF_BATTERIES]=self.batteries; return self.async_create_entry(title="",data=self.config)
         return self.async_show_form(step_id="menu",data_schema=vol.Schema({vol.Required("action"): selector.SelectSelector(selector.SelectSelectorConfig(options=["add","remove","finish"]))}))
     async def async_step_add(self,user_input=None):
-        if user_input is not None: user_input[CONF_SERIAL]=str(user_input[CONF_SERIAL]).replace("MSA-","").strip(); self.batteries.append(user_input); return await self.async_step_menu()
+        if user_input is not None:
+            if error := _battery_error(user_input, self.batteries):
+                return self.async_show_form(step_id="add", data_schema=battery_schema(user_input), errors={"base": error})
+            self.batteries.append(user_input)
+            return await self.async_step_menu()
         return self.async_show_form(step_id="add",data_schema=battery_schema())
     async def async_step_remove(self,user_input=None):
         if not self.batteries: return await self.async_step_menu()

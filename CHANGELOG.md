@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Validate battery capacities and serials, prevent duplicate batteries in a group and reject non-finite power commands before publishing. Clean up MQTT subscriptions if setup fails.
+
 ## 0.2.0
 - Added an EMS mode Select for every individual battery.
 - Added an individual battery power-control Number from -2000 W to +2000 W.

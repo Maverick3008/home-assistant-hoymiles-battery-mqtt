@@ -29,3 +29,8 @@ Install through HACS as a custom repository or copy `custom_components/hoymiles_
 Individual and group sensors for SOC, battery power, charge/discharge power, daily energy, temperature, state and RSSI. Group control is intentionally not created.
 
 This is an unofficial community integration and is not affiliated with Hoymiles.
+
+
+## Removing the integration
+
+In Settings → Devices & services, select Hoymiles MQTT Battery and delete the entry from its menu. Remove dependent automations or update their references before uninstalling the custom component in HACS. Restart Home Assistant after uninstalling.
