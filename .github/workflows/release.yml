@@ -16,7 +16,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Detect integration and version
         id: meta
@@ -48,12 +48,7 @@ jobs:
               exit 1
             fi
 
-            MANIFEST_VERSION=$(python - <<PY
-import json
-with open('$MANIFEST', encoding='utf-8') as f:
-    print(json.load(f).get('version', ''))
-PY
-)
+            MANIFEST_VERSION=$(python -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8")).get("version", ""))' "$MANIFEST")
 
             echo "integration_domain=$INTEGRATION_DOMAIN" >> "$GITHUB_OUTPUT"
             echo "manifest_version=$MANIFEST_VERSION" >> "$GITHUB_OUTPUT"
@@ -101,7 +96,7 @@ PY
           echo "Created $ZIP_NAME"
 
       - name: Create release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: Release ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
