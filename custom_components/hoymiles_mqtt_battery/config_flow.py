@@ -27,6 +27,8 @@ def global_schema(defaults=None):
         vol.Optional(CONF_CREATE_GROUP_SENSORS, default=d.get(CONF_CREATE_GROUP_SENSORS,True)): bool,
         vol.Optional(CONF_CREATE_INDIVIDUAL_SPLIT_POWER, default=d.get(CONF_CREATE_INDIVIDUAL_SPLIT_POWER,True)): bool,
         vol.Optional(CONF_ENABLE_DIAGNOSTICS, default=d.get(CONF_ENABLE_DIAGNOSTICS,True)): bool,
+        vol.Optional("source", default=d.get("source", "auto")): str,
+        **{vol.Optional(k, default=d.get(k, False)): bool for k in ("electrical", "counters", "system_values", "heating")},
     })
 
 def _battery_error(data, existing):

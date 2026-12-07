@@ -20,7 +20,7 @@ class Desc(SensorEntityDescription):
     options: list[str] | None = None
 
 def battery_value(key):
-    return lambda hub, serial: None if serial is None else hub.battery_value(serial, key)
+    return lambda hub, serial: None if serial is None else hub.individual(serial, key)
 def group_value(key):
     return lambda hub, serial: hub.group_value(key)
 
@@ -50,17 +50,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     config = hub.config
     entities = []
     for battery in hub.batteries:
-        for desc in BATTERY_DESCS:
+        for desc in (*BATTERY_DESCS, *extra(config, False)):
             if desc.key in (VALUE_POWER_FROM_BATTERY, VALUE_POWER_TO_BATTERY) and not config.get(CONF_CREATE_INDIVIDUAL_SPLIT_POWER, DEFAULT_CREATE_INDIVIDUAL_SPLIT_POWER): continue
             if desc.key == VALUE_RSSI and not config.get(CONF_ENABLE_DIAGNOSTICS, DEFAULT_ENABLE_DIAGNOSTICS): continue
             entities.append(BatterySensor(hub, entry, battery[CONF_SERIAL], desc))
     if config.get(CONF_CREATE_GROUP_SENSORS, DEFAULT_CREATE_GROUP_SENSORS):
         registry = er.async_get(hass)
         group_key = _group_key(registry, entry.entry_id)
-        entities.extend(GroupSensor(hub, entry, desc, group_key) for desc in GROUP_DESCS)
+        entities.extend(GroupSensor(hub, entry, desc, group_key) for desc in (*GROUP_DESCS, *extra(config, True)))
     async_add_entities(entities)
 
 class BaseSensor(SensorEntity):
+    _attr_should_poll = False
     _attr_has_entity_name = True
     def __init__(self, hub, entry, desc):
         self.hub, self.entry, self.entity_description = hub, entry, desc
@@ -68,7 +69,11 @@ class BaseSensor(SensorEntity):
         if desc.options is not None: self._attr_options = desc.options
     async def async_added_to_hass(self): self.async_on_remove(self.hub.async_add_listener(self._update))
     @callback
-    def _update(self): self.async_write_ha_state()
+    def _update(self):
+        value = self.native_value
+        if value != getattr(self, "_previous", object()):
+            self._previous = value
+            self.async_write_ha_state()
     @property
     def available(self): return self.native_value is not None
 
@@ -96,3 +101,35 @@ class GroupSensor(BaseSensor):
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN,group_key)}, manufacturer="Hoymiles", model="MQTT Battery Group", name=hub.config.get(CONF_GROUP_NAME,DEFAULT_GROUP_NAME))
     @property
     def native_value(self): return self.entity_description.value_fn(self.hub, None)
+
+
+def extra(config, group):
+    """Expose only measurements appropriate to this device."""
+    fields = {"capacity": "kWh", "stored": "kWh"}
+    if group:
+        fields.update(dict.fromkeys(("temp_mean", "temp_low", "temp_high"), "°C"))
+        if config.get("system_values"):
+            fields.update(dict.fromkeys(SYSTEM_FIELDS, "W"))
+            fields["sys_soc"] = "%"
+            fields.update(dict.fromkeys(SYSTEM_ENERGY, "Wh"))
+        if config.get("counters"):
+            fields.update(grid_on_etin="Wh", grid_on_etout="Wh")
+    else:
+        if config.get("electrical"):
+            fields.update(bat_v="V", bat_i="A", grid_on_p_fast="W", grid_off_p_fast="W")
+        for port in PORTS:
+            for metric, unit in zip(METRICS, ("V", "A", "Hz", "W", "var", "Wh", "Wh", "Wh", "Wh")):
+                if port == "inv" and metric == "f":
+                    continue
+                if config.get("counters" if unit == "Wh" else "electrical"):
+                    fields[f"{port}_{metric}"] = unit
+    classes = {"V": SensorDeviceClass.VOLTAGE, "A": SensorDeviceClass.CURRENT,
+               "W": SensorDeviceClass.POWER, "Wh": SensorDeviceClass.ENERGY,
+               "Hz": SensorDeviceClass.FREQUENCY, "°C": SensorDeviceClass.TEMPERATURE,
+               "%": SensorDeviceClass.BATTERY, "var": SensorDeviceClass.REACTIVE_POWER,
+               "kWh": SensorDeviceClass.ENERGY_STORAGE}
+    for key, unit in fields.items():
+        yield Desc(key=key, translation_key=key, native_unit_of_measurement=unit,
+                   device_class=classes[unit],
+                   state_class=SensorStateClass.TOTAL_INCREASING if unit == "Wh" else SensorStateClass.MEASUREMENT,
+                   value_fn=group_value(key) if group else battery_value(key))
