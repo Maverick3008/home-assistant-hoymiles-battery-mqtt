@@ -35,8 +35,10 @@
     "error": {
       "serial_already_added": "This serial number has already been added.",
       "invalid_serial": "Invalid serial number.",
-      "duplicate_serial": "Battery already in this group.",
-      "invalid_capacity": "Enter a finite, positive capacity."
+      "duplicate_serial": "Battery already configured.",
+      "invalid_capacity": "Enter a finite, positive capacity.",
+      "invalid_topic": "Enter an MQTT base topic without wildcards.",
+      "mqtt_offline": "MQTT is disconnected."
     },
     "abort": {
       "single_instance_allowed": "Only one Hoymiles MQTT Battery integration entry is supported. Add more batteries from the integration options."
@@ -81,8 +83,10 @@
     "error": {
       "serial_already_added": "This serial number has already been added.",
       "invalid_serial": "Invalid serial number.",
-      "duplicate_serial": "Battery already in this group.",
-      "invalid_capacity": "Enter a finite, positive capacity."
+      "duplicate_serial": "Battery already configured.",
+      "invalid_capacity": "Enter a finite, positive capacity.",
+      "invalid_topic": "Enter an MQTT base topic without wildcards.",
+      "mqtt_offline": "MQTT is disconnected."
     },
     "abort": {
       "no_batteries_configured": "No batteries are configured."

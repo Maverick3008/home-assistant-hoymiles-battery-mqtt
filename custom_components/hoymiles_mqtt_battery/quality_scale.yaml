@@ -14,9 +14,9 @@ rules:
   docs-removal-instructions: done
   docs-triggers: {status: exempt, comment: No custom triggers}
   entity-event-setup: done
-  entity-unique-id: todo
+  entity-unique-id: done
   has-entity-name: done
   runtime-data: done
-  test-before-configure: todo
+  test-before-configure: done
   test-before-setup: done
-  unique-config-entry: todo
+  unique-config-entry: done

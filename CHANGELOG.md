@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+- Check broker connectivity and MQTT topic syntax. Prevent cross-entry battery duplicates. Scope new groups by entry while retaining existing registry IDs.
+
 ## 0.2.1
 
 - Validate battery capacities and serials, prevent duplicate batteries in a group and reject non-finite power commands before publishing. Clean up MQTT subscriptions if setup fails.

@@ -8,6 +8,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import PERCENTAGE, UnitOfEnergy, UnitOfPower, UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import *
 from .hub import HoymilesMqttHub
@@ -54,7 +55,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
             if desc.key == VALUE_RSSI and not config.get(CONF_ENABLE_DIAGNOSTICS, DEFAULT_ENABLE_DIAGNOSTICS): continue
             entities.append(BatterySensor(hub, entry, battery[CONF_SERIAL], desc))
     if config.get(CONF_CREATE_GROUP_SENSORS, DEFAULT_CREATE_GROUP_SENSORS):
-        entities.extend(GroupSensor(hub, entry, desc) for desc in GROUP_DESCS)
+        registry = er.async_get(hass)
+        group_key = _group_key(registry, entry.entry_id)
+        entities.extend(GroupSensor(hub, entry, desc, group_key) for desc in GROUP_DESCS)
     async_add_entities(entities)
 
 class BaseSensor(SensorEntity):
@@ -77,10 +80,19 @@ class BatterySensor(BaseSensor):
     @property
     def native_value(self): return self.entity_description.value_fn(self.hub, self.serial)
 
+def _group_key(registry, entry_id):
+    """Keep legacy registry identities only for their original owner."""
+    for desc in GROUP_DESCS:
+        old = registry.async_get_entity_id("sensor", DOMAIN, f"{DOMAIN}_group_{desc.key}")
+        if old and (record := registry.async_get(old)) and record.config_entry_id == entry_id:
+            return "group"
+    return f"group_{entry_id}"
+
+
 class GroupSensor(BaseSensor):
-    def __init__(self, hub, entry, desc):
+    def __init__(self, hub, entry, desc, group_key):
         super().__init__(hub, entry, desc)
-        self._attr_unique_id = f"{DOMAIN}_group_{desc.key}"
-        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN,"group")}, manufacturer="Hoymiles", model="MQTT Battery Group", name=hub.config.get(CONF_GROUP_NAME,DEFAULT_GROUP_NAME))
+        self._attr_unique_id = f"{DOMAIN}_{group_key}_{desc.key}"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN,group_key)}, manufacturer="Hoymiles", model="MQTT Battery Group", name=hub.config.get(CONF_GROUP_NAME,DEFAULT_GROUP_NAME))
     @property
     def native_value(self): return self.entity_description.value_fn(self.hub, None)

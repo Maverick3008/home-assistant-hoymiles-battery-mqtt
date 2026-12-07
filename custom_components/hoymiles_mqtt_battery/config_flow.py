@@ -1,6 +1,7 @@
 """Config flow for Hoymiles MQTT Battery."""
 from __future__ import annotations
 import math
+from homeassistant.components import mqtt
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
@@ -41,15 +42,40 @@ def _battery_error(data, existing):
     return None
 
 
+def _connection_error(hass, values):
+    topic = values.get(CONF_BASE_TOPIC, DEFAULT_BASE_TOPIC).strip("/")
+    if not topic or "+" in topic or "#" in topic:
+        return "invalid_topic"
+    try:
+        if mqtt.is_connected(hass):
+            return None
+    except (KeyError, AttributeError):
+        pass
+    return "mqtt_offline"
+
+
+def _other_batteries(hass, own_id=None):
+    return [
+        battery
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        if entry.entry_id != own_id
+        for battery in entry.options.get(CONF_BATTERIES, entry.data.get(CONF_BATTERIES, []))
+    ]
+
+
 class Flow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION=1
     def __init__(self): self.data={}; self.batteries=[]
     async def async_step_user(self,user_input=None):
-        if user_input is not None: self.data.update(user_input); return await self.async_step_battery()
+        if user_input is not None:
+            if error := _connection_error(self.hass, user_input):
+                return self.async_show_form(step_id="user", data_schema=global_schema(user_input), errors={"base": error})
+            self.data.update(user_input)
+            return await self.async_step_battery()
         return self.async_show_form(step_id="user",data_schema=global_schema())
     async def async_step_battery(self,user_input=None):
         if user_input is not None:
-            if error := _battery_error(user_input, self.batteries):
+            if error := _battery_error(user_input, _other_batteries(self.hass)):
                 return self.async_show_form(step_id="battery", data_schema=battery_schema(user_input), errors={"base": error})
             serial = user_input[CONF_SERIAL]
             await self.async_set_unique_id(f"hoymiles_mqtt_battery_{serial}"); self._abort_if_unique_id_configured()
@@ -63,7 +89,11 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
 class OptionsFlow(config_entries.OptionsFlow):
     def __init__(self, entry): self.entry=entry; self.config={**entry.data,**entry.options}; self.batteries=list(self.config.get(CONF_BATTERIES,[]))
     async def async_step_init(self,user_input=None):
-        if user_input is not None: self.config.update(user_input); return await self.async_step_menu()
+        if user_input is not None:
+            if error := _connection_error(self.hass, user_input):
+                return self.async_show_form(step_id="init", data_schema=global_schema(user_input), errors={"base": error})
+            self.config.update(user_input)
+            return await self.async_step_menu()
         return self.async_show_form(step_id="init",data_schema=global_schema(self.config))
     async def async_step_menu(self,user_input=None):
         if user_input is not None:
@@ -74,7 +104,7 @@ class OptionsFlow(config_entries.OptionsFlow):
         return self.async_show_form(step_id="menu",data_schema=vol.Schema({vol.Required("action"): selector.SelectSelector(selector.SelectSelectorConfig(options=["add","remove","finish"]))}))
     async def async_step_add(self,user_input=None):
         if user_input is not None:
-            if error := _battery_error(user_input, self.batteries):
+            if error := _battery_error(user_input, self.batteries + _other_batteries(self.hass, self.entry.entry_id)):
                 return self.async_show_form(step_id="add", data_schema=battery_schema(user_input), errors={"base": error})
             self.batteries.append(user_input)
             return await self.async_step_menu()

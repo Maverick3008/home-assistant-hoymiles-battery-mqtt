@@ -53,8 +53,6 @@ jobs:
         run: |
           set -euo pipefail
           manifest=custom_components/hoymiles_mqtt_battery/manifest.json
-          # Retry the tested version bump after installing the MQTT test dependencies.
-          if [[ "$BEFORE" == "b90fd4d225deaf50b0a72d8ae9c926af2d06f488" ]]; then BEFORE="$BEFORE^"; fi
           old=$(git show "$BEFORE:$manifest" | jq -er .version)
           version=$(jq -er .version "$manifest")
           if [[ "$old" == "$version" ]]; then echo "Version unchanged, skipping publication"; exit 0; fi
