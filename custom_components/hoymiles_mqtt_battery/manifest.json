@@ -1,7 +1,7 @@
 {
   "domain": "hoymiles_mqtt_battery",
   "name": "Hoymiles MQTT Battery",
-  "version": "0.3.0b2",
+  "version": "0.3.0b3",
   "config_flow": true,
   "documentation": "https://github.com/Maverick3008/home-assistant-hoymiles-battery-mqtt",
   "issue_tracker": "https://github.com/Maverick3008/home-assistant-hoymiles-battery-mqtt/issues",
