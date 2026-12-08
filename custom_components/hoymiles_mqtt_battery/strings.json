@@ -13,7 +13,7 @@
           "enable_diagnostics": "Create diagnostic sensors",
           "source": "System source (auto, independent or master serial)",
           "electrical": "Electrical measurements",
-          "counters": "Port energy counters (Wh, beta)",
+          "counters": "Port energy counters (kWh, beta)",
           "system_values": "Native system readings",
           "heating": "Heater states"
         }
@@ -70,7 +70,7 @@
           "enable_diagnostics": "Create diagnostic sensors",
           "source": "System source (auto, independent or master serial)",
           "electrical": "Electrical measurements",
-          "counters": "Port energy counters (Wh, beta)",
+          "counters": "Port energy counters (kWh, beta)",
           "system_values": "Native system readings",
           "heating": "Heater states"
         }
