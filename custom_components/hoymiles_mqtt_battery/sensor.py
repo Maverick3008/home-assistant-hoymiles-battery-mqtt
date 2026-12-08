@@ -24,11 +24,19 @@ def battery_value(key):
 def group_value(key):
     return lambda hub, serial: hub.group_value(key)
 
+def in_kwh(read_wh):
+    """Convert MQTT watt-hours only after aggregation."""
+    def read(hub, serial):
+        value = read_wh(hub, serial)
+        return None if value is None else float(value) / 1000
+    return read
+
+
 BATTERY_DESCS = (
     Desc(key=VALUE_SOC, translation_key=VALUE_SOC, native_unit_of_measurement=PERCENTAGE, device_class=SensorDeviceClass.BATTERY, state_class=SensorStateClass.MEASUREMENT, icon="mdi:battery", value_fn=battery_value(VALUE_SOC)),
     Desc(key=VALUE_BATTERY_TEMP, translation_key=VALUE_BATTERY_TEMP, native_unit_of_measurement=UnitOfTemperature.CELSIUS, device_class=SensorDeviceClass.TEMPERATURE, state_class=SensorStateClass.MEASUREMENT, icon="mdi:thermometer", value_fn=battery_value(VALUE_BATTERY_TEMP)),
-    Desc(key=VALUE_CHARGE_TODAY, translation_key=VALUE_CHARGE_TODAY, native_unit_of_measurement=UnitOfEnergy.WATT_HOUR, device_class=SensorDeviceClass.ENERGY, state_class=SensorStateClass.TOTAL_INCREASING, icon="mdi:battery-charging", value_fn=battery_value(VALUE_CHARGE_TODAY)),
-    Desc(key=VALUE_DISCHARGE_TODAY, translation_key=VALUE_DISCHARGE_TODAY, native_unit_of_measurement=UnitOfEnergy.WATT_HOUR, device_class=SensorDeviceClass.ENERGY, state_class=SensorStateClass.TOTAL_INCREASING, icon="mdi:battery-minus", value_fn=battery_value(VALUE_DISCHARGE_TODAY)),
+    Desc(key=VALUE_CHARGE_TODAY, translation_key=VALUE_CHARGE_TODAY, native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR, suggested_display_precision=3, device_class=SensorDeviceClass.ENERGY, state_class=SensorStateClass.TOTAL_INCREASING, icon="mdi:battery-charging", value_fn=in_kwh(battery_value(VALUE_CHARGE_TODAY))),
+    Desc(key=VALUE_DISCHARGE_TODAY, translation_key=VALUE_DISCHARGE_TODAY, native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR, suggested_display_precision=3, device_class=SensorDeviceClass.ENERGY, state_class=SensorStateClass.TOTAL_INCREASING, icon="mdi:battery-minus", value_fn=in_kwh(battery_value(VALUE_DISCHARGE_TODAY))),
     Desc(key=VALUE_POWER_RAW, translation_key=VALUE_POWER_RAW, native_unit_of_measurement=UnitOfPower.WATT, device_class=SensorDeviceClass.POWER, state_class=SensorStateClass.MEASUREMENT, icon="mdi:battery-sync", value_fn=battery_value(VALUE_POWER_RAW)),
     Desc(key=VALUE_POWER_FROM_BATTERY, translation_key=VALUE_POWER_FROM_BATTERY, native_unit_of_measurement=UnitOfPower.WATT, device_class=SensorDeviceClass.POWER, state_class=SensorStateClass.MEASUREMENT, icon="mdi:battery-arrow-down", value_fn=lambda h,s: h.battery_power_from(s) if s else None),
     Desc(key=VALUE_POWER_TO_BATTERY, translation_key=VALUE_POWER_TO_BATTERY, native_unit_of_measurement=UnitOfPower.WATT, device_class=SensorDeviceClass.POWER, state_class=SensorStateClass.MEASUREMENT, icon="mdi:battery-arrow-up", value_fn=lambda h,s: h.battery_power_to(s) if s else None),
@@ -40,8 +48,8 @@ GROUP_DESCS = (
     Desc(key=GROUP_VALUE_POWER_RAW, translation_key=GROUP_VALUE_POWER_RAW, native_unit_of_measurement=UnitOfPower.WATT, device_class=SensorDeviceClass.POWER, state_class=SensorStateClass.MEASUREMENT, icon="mdi:battery-sync", value_fn=group_value(GROUP_VALUE_POWER_RAW)),
     Desc(key=GROUP_VALUE_POWER_FROM_BATTERY, translation_key=GROUP_VALUE_POWER_FROM_BATTERY, native_unit_of_measurement=UnitOfPower.WATT, device_class=SensorDeviceClass.POWER, state_class=SensorStateClass.MEASUREMENT, icon="mdi:battery-arrow-down", value_fn=group_value(GROUP_VALUE_POWER_FROM_BATTERY)),
     Desc(key=GROUP_VALUE_POWER_TO_BATTERY, translation_key=GROUP_VALUE_POWER_TO_BATTERY, native_unit_of_measurement=UnitOfPower.WATT, device_class=SensorDeviceClass.POWER, state_class=SensorStateClass.MEASUREMENT, icon="mdi:battery-arrow-up", value_fn=group_value(GROUP_VALUE_POWER_TO_BATTERY)),
-    Desc(key=GROUP_VALUE_CHARGE_TODAY, translation_key=GROUP_VALUE_CHARGE_TODAY, native_unit_of_measurement=UnitOfEnergy.WATT_HOUR, device_class=SensorDeviceClass.ENERGY, state_class=SensorStateClass.TOTAL_INCREASING, icon="mdi:battery-charging", value_fn=group_value(GROUP_VALUE_CHARGE_TODAY)),
-    Desc(key=GROUP_VALUE_DISCHARGE_TODAY, translation_key=GROUP_VALUE_DISCHARGE_TODAY, native_unit_of_measurement=UnitOfEnergy.WATT_HOUR, device_class=SensorDeviceClass.ENERGY, state_class=SensorStateClass.TOTAL_INCREASING, icon="mdi:battery-minus", value_fn=group_value(GROUP_VALUE_DISCHARGE_TODAY)),
+    Desc(key=GROUP_VALUE_CHARGE_TODAY, translation_key=GROUP_VALUE_CHARGE_TODAY, native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR, suggested_display_precision=3, device_class=SensorDeviceClass.ENERGY, state_class=SensorStateClass.TOTAL_INCREASING, icon="mdi:battery-charging", value_fn=in_kwh(group_value(GROUP_VALUE_CHARGE_TODAY))),
+    Desc(key=GROUP_VALUE_DISCHARGE_TODAY, translation_key=GROUP_VALUE_DISCHARGE_TODAY, native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR, suggested_display_precision=3, device_class=SensorDeviceClass.ENERGY, state_class=SensorStateClass.TOTAL_INCREASING, icon="mdi:battery-minus", value_fn=in_kwh(group_value(GROUP_VALUE_DISCHARGE_TODAY))),
     Desc(key=GROUP_VALUE_BATTERY_STATE, translation_key=GROUP_VALUE_BATTERY_STATE, device_class=SensorDeviceClass.ENUM, icon="mdi:battery-clock", options=BATTERY_STATES, value_fn=group_value(GROUP_VALUE_BATTERY_STATE)),
 )
 
@@ -129,7 +137,11 @@ def extra(config, group):
                "%": SensorDeviceClass.BATTERY, "var": SensorDeviceClass.REACTIVE_POWER,
                "kWh": SensorDeviceClass.ENERGY_STORAGE}
     for key, unit in fields.items():
-        yield Desc(key=key, translation_key=key, native_unit_of_measurement=unit,
+        read = group_value(key) if group else battery_value(key)
+        counter = unit == "Wh"
+        yield Desc(key=key, translation_key=key,
+                   native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR if counter else unit,
+                   suggested_display_precision=3 if counter else None,
                    device_class=classes[unit],
                    state_class=SensorStateClass.TOTAL_INCREASING if unit == "Wh" else SensorStateClass.MEASUREMENT,
-                   value_fn=group_value(key) if group else battery_value(key))
+                   value_fn=in_kwh(read) if counter else read)
