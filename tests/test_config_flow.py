@@ -40,19 +40,25 @@ async def check_flow():
     flow.hass.config_entries.async_entries.return_value = [other, opt.entry]
     assert f._other_batteries(flow.hass, "mine") == other.data[f.CONF_BATTERIES]
     opt.async_show_form = opt.async_create_entry = flow.async_show_form
-    assert (await opt.async_step_init())["step_id"] == "init"
-    assert (await opt.async_step_init({f.CONF_BASE_TOPIC: "#"}))["errors"]["base"] == "invalid_topic"
-    assert (await opt.async_step_init({}))["step_id"] == "menu"
-    assert (await opt.async_step_menu({"action": "add"}))["step_id"] == "add"
+    opt.async_show_menu = flow.async_show_form
+    menu = await opt.async_step_init()
+    assert menu["step_id"] == "init"
+    assert menu["menu_options"] == ["settings", "add", "remove"]
+    assert (await opt.async_step_settings())["last_step"]
+    assert (await opt.async_step_settings({f.CONF_BASE_TOPIC: "#"}))["errors"]["base"] == "invalid_topic"
+    saved = await opt.async_step_settings({"electrical": True})
+    assert saved["data"]["electrical"] is True
+    assert [b[f.CONF_SERIAL] for b in saved["data"][f.CONF_BATTERIES]] == ["123"]
+    assert (await opt.async_step_add())["step_id"] == "add"
     assert (await opt.async_step_add(dict(data)))["errors"]["base"] == "duplicate_serial"
     new = {**data, f.CONF_SERIAL: "456"}
-    assert (await opt.async_step_add(new))["step_id"] == "menu"
-    assert (await opt.async_step_menu({"action": "remove"}))["step_id"] == "remove"
-    await opt.async_step_remove(new)
-    saved = await opt.async_step_menu({"action": "finish"})
+    added = await opt.async_step_add(new)
+    assert [b[f.CONF_SERIAL] for b in added["data"][f.CONF_BATTERIES]] == ["123", "456"]
+    assert (await opt.async_step_remove())["step_id"] == "remove"
+    saved = await opt.async_step_remove(new)
     assert [b[f.CONF_SERIAL] for b in saved["data"][f.CONF_BATTERIES]] == ["123"]
     opt.batteries = []
-    assert (await opt.async_step_remove())["step_id"] == "menu"
+    assert (await opt.async_step_remove())["menu_options"] == ["settings", "add"]
 
 
 def test_invalid_power_never_published():
