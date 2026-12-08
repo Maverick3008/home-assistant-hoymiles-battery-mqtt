@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Hoymiles MQTT Batterie",
-        "description": "Richte das MQTT-Basistopic und die Gruppensensoren ein.",
+        "description": "Lege MQTT und Sensoren fest. Im nächsten Schritt fügst du den ersten Akku hinzu.",
         "data": {
           "base_topic": "MQTT-Basistopic",
           "group_name": "Name des Gruppengeräts",
@@ -52,10 +52,22 @@
   "options": {
     "step": {
       "init": {
-        "title": "Hoymiles MQTT Battery options",
-        "description": "Choose what you want to change.",
+        "title": "Was möchtest du ändern?",
+        "menu_options": {
+          "settings": "Sensoren und MQTT anpassen",
+          "add": "Akku hinzufügen",
+          "remove": "Akku entfernen"
+        }
+      },
+      "settings": {
+        "title": "Sensoren und MQTT anpassen",
+        "description": "Beim Speichern bleiben alle eingerichteten Akkus erhalten.",
         "data": {
-          "action": "Action",
+          "base_topic": "MQTT-Basistopic",
+          "group_name": "Name des Gruppengeräts",
+          "create_group_sensors": "Gruppensensoren erstellen",
+          "create_individual_split_power": "Getrennte Leistungs-Sensoren je Akku erstellen",
+          "enable_diagnostics": "Diagnosesensoren erstellen",
           "source": "Systemquelle (auto, independent oder Master-Seriennummer)",
           "electrical": "Elektrische Messwerte",
           "counters": "Energiezähler je Anschluss (Wh, Beta)",
@@ -63,30 +75,22 @@
           "heating": "Heizungszustände"
         }
       },
-      "settings": {
-        "title": "Global settings",
+      "add": {
+        "title": "Akku hinzufügen",
+        "description": "Gib die Daten des neuen Akkus ein. Bereits eingerichtete Akkus bleiben erhalten.",
         "data": {
-          "base_topic": "MQTT base topic",
-          "group_name": "Group device name",
-          "create_group_sensors": "Create group sensors",
-          "create_individual_split_power": "Create separated Power from/to sensors per battery",
-          "enable_diagnostics": "Create diagnostic sensors"
+          "device_name": "Akku-Name",
+          "serial": "Seriennummer",
+          "model": "Modell",
+          "capacity_kwh": "Kapazität",
+          "invert_power": "MQTT-Leistungsvorzeichen umkehren"
         }
       },
-      "add_battery": {
-        "title": "Add battery",
+      "remove": {
+        "title": "Akku entfernen",
+        "description": "Wähle den Akku aus, den du beim Bestätigen aus dieser Gruppe entfernen möchtest.",
         "data": {
-          "device_name": "Battery name",
-          "serial": "Serial number",
-          "model": "Model",
-          "capacity_kwh": "Capacity",
-          "invert_power": "Invert MQTT power sign"
-        }
-      },
-      "remove_battery": {
-        "title": "Remove battery",
-        "data": {
-          "serial": "Battery"
+          "serial": "Akku"
         }
       }
     },
