@@ -13,7 +13,7 @@
           "enable_diagnostics": "Diagnosesensoren erstellen",
           "source": "Systemquelle (auto, independent oder Master-Seriennummer)",
           "electrical": "Elektrische Messwerte",
-          "counters": "Energiezähler je Anschluss (Wh, Beta)",
+          "counters": "Energiezähler je Anschluss (kWh, Beta)",
           "system_values": "Native Systemwerte",
           "heating": "Heizungszustände"
         }
@@ -70,7 +70,7 @@
           "enable_diagnostics": "Diagnosesensoren erstellen",
           "source": "Systemquelle (auto, independent oder Master-Seriennummer)",
           "electrical": "Elektrische Messwerte",
-          "counters": "Energiezähler je Anschluss (Wh, Beta)",
+          "counters": "Energiezähler je Anschluss (kWh, Beta)",
           "system_values": "Native Systemwerte",
           "heating": "Heizungszustände"
         }
