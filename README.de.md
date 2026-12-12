@@ -2,9 +2,13 @@
 
 Home-Assistant-Custom-Integration für Hoymiles MS-A2 und HiBattery AC per MQTT.
 
-## Version 0.2.0
+## Version 0.3.0
 
-Neu pro einzelnem Akku:
+Einzelakku- und Gruppenwerte werden getrennt angezeigt. Optionale Sensoren und die Systemquelle lassen sich in den Integrationsoptionen einstellen. Tages- und Gesamtenergie werden jetzt in **kWh** angezeigt, Leistung weiterhin in **W**. Falls eigene Vorlagen bisher von Wh in kWh umrechnen, entferne diese Umrechnung. Details stehen im [Changelog](CHANGELOG.md).
+
+## Akkusteuerung
+
+Pro einzelnem Akku:
 
 - `Select` für den EMS-Modus: `general`, `mqtt_ctrl`, `tou_plan`
 - `Number` zur Steuerung der Lade-/Entladeleistung von `-2000 W` bis `+2000 W`
