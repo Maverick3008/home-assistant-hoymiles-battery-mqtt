@@ -4,13 +4,18 @@
     "step": {
       "user": {
         "title": "Hoymiles MQTT Batterie",
-        "description": "Richte das MQTT-Basistopic und die Gruppensensoren ein.",
+        "description": "Lege MQTT und Sensoren fest. Im nächsten Schritt fügst du den ersten Akku hinzu.",
         "data": {
           "base_topic": "MQTT-Basistopic",
           "group_name": "Name des Gruppengeräts",
           "create_group_sensors": "Gruppensensoren erstellen",
           "create_individual_split_power": "Getrennte Leistungs-Sensoren je Akku erstellen",
-          "enable_diagnostics": "Diagnosesensoren erstellen"
+          "enable_diagnostics": "Diagnosesensoren erstellen",
+          "source": "Systemquelle (auto, independent oder Master-Seriennummer)",
+          "electrical": "Elektrische Messwerte",
+          "counters": "Energiezähler je Anschluss (kWh, Beta)",
+          "system_values": "Native Systemwerte",
+          "heating": "Heizungszustände"
         }
       },
       "battery": {
@@ -47,36 +52,45 @@
   "options": {
     "step": {
       "init": {
-        "title": "Hoymiles MQTT Battery options",
-        "description": "Choose what you want to change.",
-        "data": {
-          "action": "Action"
+        "title": "Was möchtest du ändern?",
+        "menu_options": {
+          "settings": "Sensoren und MQTT anpassen",
+          "add": "Akku hinzufügen",
+          "remove": "Akku entfernen"
         }
       },
       "settings": {
-        "title": "Global settings",
+        "title": "Sensoren und MQTT anpassen",
+        "description": "Beim Speichern bleiben alle eingerichteten Akkus erhalten.",
         "data": {
-          "base_topic": "MQTT base topic",
-          "group_name": "Group device name",
-          "create_group_sensors": "Create group sensors",
-          "create_individual_split_power": "Create separated Power from/to sensors per battery",
-          "enable_diagnostics": "Create diagnostic sensors"
+          "base_topic": "MQTT-Basistopic",
+          "group_name": "Name des Gruppengeräts",
+          "create_group_sensors": "Gruppensensoren erstellen",
+          "create_individual_split_power": "Getrennte Leistungs-Sensoren je Akku erstellen",
+          "enable_diagnostics": "Diagnosesensoren erstellen",
+          "source": "Systemquelle (auto, independent oder Master-Seriennummer)",
+          "electrical": "Elektrische Messwerte",
+          "counters": "Energiezähler je Anschluss (kWh, Beta)",
+          "system_values": "Native Systemwerte",
+          "heating": "Heizungszustände"
         }
       },
-      "add_battery": {
-        "title": "Add battery",
+      "add": {
+        "title": "Akku hinzufügen",
+        "description": "Gib die Daten des neuen Akkus ein. Bereits eingerichtete Akkus bleiben erhalten.",
         "data": {
-          "device_name": "Battery name",
-          "serial": "Serial number",
-          "model": "Model",
-          "capacity_kwh": "Capacity",
-          "invert_power": "Invert MQTT power sign"
+          "device_name": "Akku-Name",
+          "serial": "Seriennummer",
+          "model": "Modell",
+          "capacity_kwh": "Kapazität",
+          "invert_power": "MQTT-Leistungsvorzeichen umkehren"
         }
       },
-      "remove_battery": {
-        "title": "Remove battery",
+      "remove": {
+        "title": "Akku entfernen",
+        "description": "Wähle den Akku aus, den du beim Bestätigen aus dieser Gruppe entfernen möchtest.",
         "data": {
-          "serial": "Battery"
+          "serial": "Akku"
         }
       }
     },
@@ -141,6 +155,150 @@
       },
       "group_power_raw": {
         "name": "Gesamtleistung zum/vom Akku"
+      },
+      "capacity": {
+        "name": "Kapazität"
+      },
+      "stored": {
+        "name": "Gespeicherte Energie (Schätzung)"
+      },
+      "temp_mean": {
+        "name": "Mittlere Temperatur"
+      },
+      "temp_low": {
+        "name": "Niedrigste Temperatur"
+      },
+      "temp_high": {
+        "name": "Höchste Temperatur"
+      },
+      "bat_v": {
+        "name": "Batteriespannung"
+      },
+      "bat_i": {
+        "name": "Batteriestrom"
+      },
+      "grid_on_p_fast": {
+        "name": "Netzanschluss Live-Leistung"
+      },
+      "grid_off_p_fast": {
+        "name": "Inselanschluss Live-Leistung"
+      },
+      "sys_soc": {
+        "name": "Nativer System-SOC"
+      },
+      "sys_grid_p": {
+        "name": "Netzleistung Smart Meter"
+      },
+      "sys_load_p": {
+        "name": "Last mit Vorzeichen (Rohwert)"
+      },
+      "sys_bat_p": {
+        "name": "Native Batterieleistung (Rohwert)"
+      },
+      "sys_plug_p": {
+        "name": "Steckdosenleistung"
+      },
+      "sys_pv_p": {
+        "name": "PV 1 Leistung"
+      },
+      "sys_pv2_p": {
+        "name": "PV 2 Leistung"
+      },
+      "sys_eps_p": {
+        "name": "EPS-Leistung"
+      },
+      "sys_sp_p": {
+        "name": "SP-Leistung (Rohwert)"
+      },
+      "plug_in_e": {
+        "name": "Steckdose Eingang heute"
+      },
+      "plug_out_e": {
+        "name": "Steckdose Ausgang heute"
+      },
+      "pv_e": {
+        "name": "PV 1 heute"
+      },
+      "pv2_e": {
+        "name": "PV 2 heute"
+      },
+      "grid_on_v": {
+        "name": "Netzanschluss Spannung"
+      },
+      "grid_on_i": {
+        "name": "Netzanschluss Strom"
+      },
+      "grid_on_f": {
+        "name": "Netzanschluss Frequenz"
+      },
+      "grid_on_p": {
+        "name": "Netzanschluss Wirkleistung"
+      },
+      "grid_on_q": {
+        "name": "Netzanschluss Blindleistung"
+      },
+      "grid_on_ein": {
+        "name": "Netzanschluss Eingang heute"
+      },
+      "grid_on_eout": {
+        "name": "Netzanschluss Ausgang heute"
+      },
+      "grid_on_etin": {
+        "name": "Netzanschluss Eingang gesamt"
+      },
+      "grid_on_etout": {
+        "name": "Netzanschluss Ausgang gesamt"
+      },
+      "grid_off_v": {
+        "name": "Inselanschluss Spannung"
+      },
+      "grid_off_i": {
+        "name": "Inselanschluss Strom"
+      },
+      "grid_off_f": {
+        "name": "Inselanschluss Frequenz"
+      },
+      "grid_off_p": {
+        "name": "Inselanschluss Wirkleistung"
+      },
+      "grid_off_q": {
+        "name": "Inselanschluss Blindleistung"
+      },
+      "grid_off_ein": {
+        "name": "Inselanschluss Eingang heute"
+      },
+      "grid_off_eout": {
+        "name": "Inselanschluss Ausgang heute"
+      },
+      "grid_off_etin": {
+        "name": "Inselanschluss Eingang gesamt"
+      },
+      "grid_off_etout": {
+        "name": "Inselanschluss Ausgang gesamt"
+      },
+      "inv_v": {
+        "name": "Wechselrichter Spannung"
+      },
+      "inv_i": {
+        "name": "Wechselrichter Strom"
+      },
+      "inv_p": {
+        "name": "Wechselrichter Wirkleistung"
+      },
+      "inv_q": {
+        "name": "Wechselrichter Blindleistung"
+      },
+      "inv_ein": {
+        "name": "Wechselrichter Eingang heute"
+      },
+      "inv_eout": {
+        "name": "Wechselrichter Ausgang heute"
+      },
+      "inv_etin": {
+        "name": "Wechselrichter Eingang gesamt"
+      },
+      "inv_etout": {
+        "name": "Wechselrichter Ausgang gesamt"
       }
     },
     "select": {
@@ -156,6 +314,14 @@
     "number": {
       "power_control": {
         "name": "Leistungssteuerung"
+      }
+    },
+    "binary_sensor": {
+      "heat": {
+        "name": "Batterieheizung"
+      },
+      "sys_heat": {
+        "name": "Native Systemheizung"
       }
     }
   }

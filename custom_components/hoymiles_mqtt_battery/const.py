@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 DOMAIN = "hoymiles_mqtt_battery"
-PLATFORMS = ["sensor", "select", "number"]
+PLATFORMS = ["sensor", "binary_sensor", "select", "number"]
 
 CONF_BASE_TOPIC = "base_topic"
 CONF_BATTERIES = "batteries"
@@ -76,3 +76,9 @@ GROUP_VALUE_POWER_TO_BATTERY = "group_power_to_battery"
 GROUP_VALUE_CHARGE_TODAY = "group_charge_today"
 GROUP_VALUE_DISCHARGE_TODAY = "group_discharge_today"
 GROUP_VALUE_BATTERY_STATE = "group_battery_state"
+
+PORTS = ("grid_on", "grid_off", "inv")
+METRICS = ("v", "i", "f", "p", "q", "ein", "eout", "etin", "etout")
+SYSTEM_FIELDS = ("sys_soc", "sys_grid_p", "sys_load_p", "sys_bat_p", "sys_plug_p",
+                 "sys_pv_p", "sys_pv2_p", "sys_eps_p", "sys_sp_p")
+SYSTEM_ENERGY = ("plug_in_e", "plug_out_e", "pv_e", "pv2_e")

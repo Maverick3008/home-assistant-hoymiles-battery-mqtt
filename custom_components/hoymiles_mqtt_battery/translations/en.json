@@ -4,13 +4,18 @@
     "step": {
       "user": {
         "title": "Hoymiles MQTT Battery",
-        "description": "Set up the MQTT base topic and the group sensors. The default base topic matches topics like homeassistant/sensor/MSA-280024351071/quick/state.",
+        "description": "Set up MQTT and sensors. You will add your first battery next.",
         "data": {
           "base_topic": "MQTT base topic",
           "group_name": "Group device name",
           "create_group_sensors": "Create group sensors",
           "create_individual_split_power": "Create separated Power from/to sensors per battery",
-          "enable_diagnostics": "Create diagnostic sensors"
+          "enable_diagnostics": "Create diagnostic sensors",
+          "source": "System source (auto, independent or master serial)",
+          "electrical": "Electrical measurements",
+          "counters": "Port energy counters (kWh, beta)",
+          "system_values": "Native system readings",
+          "heating": "Heater states"
         }
       },
       "battery": {
@@ -47,24 +52,32 @@
   "options": {
     "step": {
       "init": {
-        "title": "Hoymiles MQTT Battery options",
-        "description": "Choose what you want to change.",
-        "data": {
-          "action": "Action"
+        "title": "What would you like to change?",
+        "menu_options": {
+          "settings": "Edit sensors and MQTT",
+          "add": "Add battery",
+          "remove": "Remove battery"
         }
       },
       "settings": {
-        "title": "Global settings",
+        "title": "Edit sensors and MQTT",
+        "description": "Saving keeps all configured batteries.",
         "data": {
           "base_topic": "MQTT base topic",
           "group_name": "Group device name",
           "create_group_sensors": "Create group sensors",
           "create_individual_split_power": "Create separated Power from/to sensors per battery",
-          "enable_diagnostics": "Create diagnostic sensors"
+          "enable_diagnostics": "Create diagnostic sensors",
+          "source": "System source (auto, independent or master serial)",
+          "electrical": "Electrical measurements",
+          "counters": "Port energy counters (kWh, beta)",
+          "system_values": "Native system readings",
+          "heating": "Heater states"
         }
       },
-      "add_battery": {
+      "add": {
         "title": "Add battery",
+        "description": "Enter the new battery details. Existing batteries are kept.",
         "data": {
           "device_name": "Battery name",
           "serial": "Serial number",
@@ -73,8 +86,9 @@
           "invert_power": "Invert MQTT power sign"
         }
       },
-      "remove_battery": {
+      "remove": {
         "title": "Remove battery",
+        "description": "Select the battery to remove from this group when you confirm.",
         "data": {
           "serial": "Battery"
         }
@@ -141,6 +155,150 @@
       },
       "group_power_raw": {
         "name": "Total Power from/to Battery"
+      },
+      "capacity": {
+        "name": "Capacity"
+      },
+      "stored": {
+        "name": "Stored energy (estimate)"
+      },
+      "temp_mean": {
+        "name": "Mean temperature"
+      },
+      "temp_low": {
+        "name": "Minimum temperature"
+      },
+      "temp_high": {
+        "name": "Maximum temperature"
+      },
+      "bat_v": {
+        "name": "Battery voltage"
+      },
+      "bat_i": {
+        "name": "Battery current"
+      },
+      "grid_on_p_fast": {
+        "name": "Grid port live power"
+      },
+      "grid_off_p_fast": {
+        "name": "Backup live power"
+      },
+      "sys_soc": {
+        "name": "Native system SOC"
+      },
+      "sys_grid_p": {
+        "name": "Smart meter power"
+      },
+      "sys_load_p": {
+        "name": "Signed load (raw)"
+      },
+      "sys_bat_p": {
+        "name": "Native battery power (raw)"
+      },
+      "sys_plug_p": {
+        "name": "Socket power"
+      },
+      "sys_pv_p": {
+        "name": "PV 1 power"
+      },
+      "sys_pv2_p": {
+        "name": "PV 2 power"
+      },
+      "sys_eps_p": {
+        "name": "EPS power"
+      },
+      "sys_sp_p": {
+        "name": "SP power (raw)"
+      },
+      "plug_in_e": {
+        "name": "Socket input today"
+      },
+      "plug_out_e": {
+        "name": "Socket output today"
+      },
+      "pv_e": {
+        "name": "PV 1 today"
+      },
+      "pv2_e": {
+        "name": "PV 2 today"
+      },
+      "grid_on_v": {
+        "name": "Grid port voltage"
+      },
+      "grid_on_i": {
+        "name": "Grid port current"
+      },
+      "grid_on_f": {
+        "name": "Grid port frequency"
+      },
+      "grid_on_p": {
+        "name": "Grid port active power"
+      },
+      "grid_on_q": {
+        "name": "Grid port reactive power"
+      },
+      "grid_on_ein": {
+        "name": "Grid port input today"
+      },
+      "grid_on_eout": {
+        "name": "Grid port output today"
+      },
+      "grid_on_etin": {
+        "name": "Grid port input total"
+      },
+      "grid_on_etout": {
+        "name": "Grid port output total"
+      },
+      "grid_off_v": {
+        "name": "Backup port voltage"
+      },
+      "grid_off_i": {
+        "name": "Backup port current"
+      },
+      "grid_off_f": {
+        "name": "Backup port frequency"
+      },
+      "grid_off_p": {
+        "name": "Backup port active power"
+      },
+      "grid_off_q": {
+        "name": "Backup port reactive power"
+      },
+      "grid_off_ein": {
+        "name": "Backup port input today"
+      },
+      "grid_off_eout": {
+        "name": "Backup port output today"
+      },
+      "grid_off_etin": {
+        "name": "Backup port input total"
+      },
+      "grid_off_etout": {
+        "name": "Backup port output total"
+      },
+      "inv_v": {
+        "name": "Inverter voltage"
+      },
+      "inv_i": {
+        "name": "Inverter current"
+      },
+      "inv_p": {
+        "name": "Inverter active power"
+      },
+      "inv_q": {
+        "name": "Inverter reactive power"
+      },
+      "inv_ein": {
+        "name": "Inverter input today"
+      },
+      "inv_eout": {
+        "name": "Inverter output today"
+      },
+      "inv_etin": {
+        "name": "Inverter input total"
+      },
+      "inv_etout": {
+        "name": "Inverter output total"
       }
     },
     "select": {
@@ -156,6 +314,14 @@
     "number": {
       "power_control": {
         "name": "Power control"
+      }
+    },
+    "binary_sensor": {
+      "heat": {
+        "name": "Battery heating"
+      },
+      "sys_heat": {
+        "name": "Native system heating"
       }
     }
   }

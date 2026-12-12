@@ -12,6 +12,7 @@ from homeassistant.components import mqtt
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.event import async_track_time_interval
 
+from .const import PORTS, METRICS, SYSTEM_FIELDS, SYSTEM_ENERGY
 from .const import (
     BATTERY_STATE_CHARGE,
     BATTERY_STATE_DISCHARGE,
@@ -119,17 +120,60 @@ class HoymilesMqttHub:
         power = self.battery_value(serial, VALUE_POWER_RAW)
         return None if power is None else round(max(float(power), 0.0), 1)
 
+    def source(self):
+        """Select one system publisher. Never infer independence from missing frames."""
+        choice = self.config.get("source", "auto").strip()
+        if choice.lower() == "independent":
+            return None
+        if choice.lower() not in ("auto", ""):
+            serial = self.normalize_serial(choice)
+            return serial if serial in self._values else None
+        if len(self._values) == 1:
+            return next(iter(self._values))
+        if any(VALUE_SOC not in v for v in self._values.values()):
+            return None
+        candidates = [k for k, v in self._values.items() if "sys_soc" in v]
+        return candidates[0] if len(candidates) == 1 else None
+
+    def individual(self, serial, key):
+        if key in (VALUE_CHARGE_TODAY, VALUE_DISCHARGE_TODAY):
+            if len(self._values) > 1 and self.config.get("source", "auto").strip().lower() != "independent":
+                return None
+        if key == "capacity":
+            return self.battery_capacity_kwh(serial)
+        if key == "stored":
+            soc = self.battery_value(serial, VALUE_SOC)
+            return None if soc is None else round(self.battery_capacity_kwh(serial) * soc / 100, 4)
+        return self.battery_value(serial, key)
+
     def group_value(self, key: str) -> Any:
-        if key == GROUP_VALUE_SOC:
-            weighted_sum = total_capacity = 0.0
-            for battery in self.batteries:
-                serial = battery[CONF_SERIAL]
-                soc = self.battery_value(serial, VALUE_SOC)
-                capacity = self.battery_capacity_kwh(serial)
-                if soc is not None and capacity > 0:
-                    weighted_sum += float(soc) * capacity
-                    total_capacity += capacity
-            return round(weighted_sum / total_capacity, 1) if total_capacity else None
+        if key in (GROUP_VALUE_SOC, "capacity", "stored"):
+            caps = [self.battery_capacity_kwh(k) for k in self._values]
+            if not caps or not all(math.isfinite(c) and c > 0 for c in caps):
+                return None
+            if key == "capacity":
+                return round(sum(caps), 4)
+            levels = [v.get(VALUE_SOC) for v in self._values.values()]
+            if None in levels:
+                return None
+            weighted = sum(c * level for c, level in zip(caps, levels))
+            return round(weighted / sum(caps), 1) if key == GROUP_VALUE_SOC else round(weighted / 100, 4)
+        if key in ("temp_mean", "temp_low", "temp_high"):
+            temps = [v.get(VALUE_BATTERY_TEMP) for v in self._values.values()]
+            if not temps or None in temps:
+                return None
+            return round({"temp_mean": sum(temps)/len(temps), "temp_low": min(temps), "temp_high": max(temps)}[key], 2)
+        if key == "heat":
+            flags = [v.get("heat") for v in self._values.values()]
+            return True if any(flags) else (None if None in flags else False)
+        if key in (GROUP_VALUE_CHARGE_TODAY, GROUP_VALUE_DISCHARGE_TODAY, "grid_on_etin", "grid_on_etout"):
+            field = {GROUP_VALUE_CHARGE_TODAY: VALUE_CHARGE_TODAY,
+                     GROUP_VALUE_DISCHARGE_TODAY: VALUE_DISCHARGE_TODAY}.get(key, key)
+            if self.config.get("source", "auto").strip().lower() == "independent":
+                return self._sum_values(field)
+            return self._values.get(self.source(), {}).get(field)
+        if key in (*SYSTEM_FIELDS, *SYSTEM_ENERGY, "sys_heat"):
+            return self._values.get(self.source(), {}).get(key)
         if key == GROUP_VALUE_POWER_RAW:
             return self._sum_values(VALUE_POWER_RAW)
         if key == GROUP_VALUE_POWER_FROM_BATTERY:
@@ -138,20 +182,13 @@ class HoymilesMqttHub:
         if key == GROUP_VALUE_POWER_TO_BATTERY:
             values = [self.battery_power_to(b[CONF_SERIAL]) for b in self.batteries]
             return self._sum_known(values)
-        if key == GROUP_VALUE_CHARGE_TODAY:
-            return self._sum_values(VALUE_CHARGE_TODAY)
-        if key == GROUP_VALUE_DISCHARGE_TODAY:
-            return self._sum_values(VALUE_DISCHARGE_TODAY)
         if key == GROUP_VALUE_BATTERY_STATE:
-            power_from = self.group_value(GROUP_VALUE_POWER_FROM_BATTERY)
-            power_to = self.group_value(GROUP_VALUE_POWER_TO_BATTERY)
-            if power_from is None and power_to is None:
+            power = self.group_value(GROUP_VALUE_POWER_RAW)
+            if power is None:
                 return None
-            if power_from and power_from > 0:
+            if power < 0:
                 return BATTERY_STATE_DISCHARGE
-            if power_to and power_to > 0:
-                return BATTERY_STATE_CHARGE
-            return BATTERY_STATE_STANDBY
+            return BATTERY_STATE_CHARGE if power > 0 else BATTERY_STATE_STANDBY
         return None
 
     def _sum_values(self, key: str) -> float | None:
@@ -160,7 +197,7 @@ class HoymilesMqttHub:
     @staticmethod
     def _sum_known(values: list[Any]) -> float | None:
         known = [float(value) for value in values if value is not None]
-        return round(sum(known), 1) if known else None
+        return round(sum(known), 1) if known and len(known) == len(values) else None
 
     def topic(self, serial: str, suffix: str) -> str:
         base_topic = str(self.config.get(CONF_BASE_TOPIC, DEFAULT_BASE_TOPIC)).strip("/")
@@ -266,17 +303,41 @@ class HoymilesMqttHub:
 
         values = self._values.setdefault(serial, {})
         if suffix == QUICK_TOPIC:
-            self._set_float(values, VALUE_SOC, data.get(JSON_SOC))
+            for field in ("grid_on_p", "grid_off_p"):
+                if field in data:
+                    values[field + "_fast"] = self._as_float(data[field])
+            for field in SYSTEM_FIELDS:
+                if field in data:
+                    values[field] = self._as_float(data[field])
+            for field in ("heat", "sys_heat"):
+                if field in data:
+                    values[field] = data[field] if isinstance(data[field], bool) else None
+            if JSON_SOC in data:
+                soc = self._as_float(data[JSON_SOC])
+                values[VALUE_SOC] = soc if soc is not None and 0 <= soc <= 100 else None
             power = self._as_float(data.get(JSON_BATTERY_POWER))
+            if JSON_BATTERY_POWER in data and power is None:
+                values[VALUE_POWER_RAW] = None
             if power is not None:
                 physical_power = -power if self.battery_config(serial).get(CONF_INVERT_POWER, False) else power
                 values[VALUE_POWER_RAW] = round(-physical_power, 1)
             if data.get(JSON_BATTERY_STATE) is not None:
                 values[VALUE_BATTERY_STATE] = str(data[JSON_BATTERY_STATE])
         elif suffix == DEVICE_TOPIC:
+            for field in ("bat_v", "bat_i"):
+                values[field] = self._as_float(data.get(field))
+            grid = data.get("grid")
+            if isinstance(grid, list):
+                for port in PORTS:
+                    row = next((x for x in grid if isinstance(x, dict) and x.get("type") == port), {})
+                    for field in METRICS:
+                        values[f"{port}_{field}"] = self._as_float(row.get(field))
             self._set_float(values, VALUE_BATTERY_TEMP, data.get(JSON_BATTERY_TEMP))
             self._set_float(values, VALUE_RSSI, data.get(JSON_RSSI))
         elif suffix == SYSTEM_TOPIC:
+            for field in SYSTEM_ENERGY:
+                if field in data:
+                    values[field] = self._as_float(data[field])
             mode = data.get(JSON_EMS_MODE)
             if mode is not None:
                 values[VALUE_EMS_MODE] = str(mode)
@@ -287,7 +348,7 @@ class HoymilesMqttHub:
 
     @staticmethod
     def _as_float(value: Any) -> float | None:
-        if value in (None, "", "unknown", "unavailable"):
+        if isinstance(value, bool) or value in (None, "", "unknown", "unavailable"):
             return None
         try:
             number = float(value)
