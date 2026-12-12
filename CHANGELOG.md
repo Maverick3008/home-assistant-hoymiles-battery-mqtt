@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- Separate individual battery, AC port and system measurements. Combined sensors show group state of charge, power, stored energy and temperatures.
+- Add optional electrical readings, energy counters, heater states and native system readings. Select automatic source detection, the master serial for a coupled system, or independent batteries.
+- Separate sensor and MQTT options from adding or removing a battery. Saving sensor options keeps all configured batteries.
+- Report daily and cumulative charge/discharge energy in kWh. Power stays in W and existing entity IDs are retained. Update templates that previously divided these values by 1,000.
+- In coupled systems, individual daily energy is unavailable when the broker only provides system totals. Check the source, counter direction and units before adding sensors to the Energy Dashboard.
+
 ## 0.2.2
 
 - Check broker connectivity and MQTT topic syntax. Prevent cross-entry battery duplicates. Scope new groups by entry while retaining existing registry IDs.
