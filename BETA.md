@@ -1,4 +1,27 @@
-# Hoymiles MQTT Battery 0.3.0b1
+# Hoymiles MQTT Battery 0.4.0-beta.1
+
+## EVCC einrichten
+
+1. Sichere den bisherigen Integrationsordner. Entpacke die ZIP des Beta-Branches, ersetze nur `custom_components/hoymiles_mqtt_battery` unter deiner HA-Konfiguration und starte Home Assistant neu. Behalte den vorhandenen Eintrag. Für einen Rückwechsel zuerst EVCC auf Normal stellen, dann den gesicherten Ordner wiederherstellen und neu starten.
+2. Prüfe Kapazitäten und Leistungsrichtung. Wähle in den Optionen die Systemquelle. Für ein gekoppeltes System trägst du die Master-Seriennummer ein. Bei mehreren Geräten liefert `auto` nur Messwerte. Wähle `independent` ausschließlich für getrennt steuerbare Geräte. Für einen Einzelakku reicht `auto`.
+3. Deaktiviere konkurrierende Steuerungen. Starte im EMS-Modus `general` oder `tou_plan`. Aktiviere EVCC und wähle die gesamte Ladeleistung (Vorgabe 500 W, maximal 2000 W). Prüfe die zulässige Leistung deiner Geräte. Erlaube per Broker-ACL nur EVCC, auf das Set-Topic zu schreiben.
+4. Übernimm [das Beispiel](examples/evcc.yaml) in die vorhandenen Abschnitte deiner EVCC-Konfiguration. Verwende denselben Broker und ersetze FIRST_SERIAL überall durch die Seriennummer des **ersten konfigurierten Akkus** ohne MSA-, auch wenn ein anderer Akku Master ist. Entferne doppelte Batteriezähler. Verwende eine EVCC-Version mit batteryModes und watchdog.
+5. Prüfe zunächst ohne batteryMode und batteryModes die Messwerte (Entladen positiv, Laden negativ). Ergänze dann beide Felder, starte EVCC neu und teste unter Aufsicht mit geringer Leistung. Prüfe am Zähler, dass Normal die Ladung beendet. Setze erst danach den Preis und Ziel-SOC für Netzladung in EVCC. Die Beta enthält keinen festen Tarif.
+
+Bei Entladesperre fordert die Integration 0 W an. Für PV-Laden während der Sperre kannst du optional die Entitäts-ID eines aktuellen Netzleistungssensors in W angeben (Bezug positiv, Einspeisung negativ). Die Regelung lässt 100 W Reserve. Kurzzeitiger Netzbezug ist möglich. Bei fehlendem oder mindestens 15 Sekunden altem Netzsignal bleibt der Sollwert bei 0 W.
+
+## EVCC setup and protocol
+
+Back up and replace the component as described below. Keep competing automations off and start in general or tou_plan. Enable evcc in settings. Select the master serial for coupled units, independent for separate batteries only. Auto with multiple units is read-only. Independent units divide the 500 W default group limit equally, rounded down (configurable 1–2000 W total). Check equipment limits. Merge [the example](examples/evcc.yaml) into an evcc installation supporting batteryModes and watchdog on the same broker. Replace FIRST_SERIAL with the first configured serial without MSA-. Restrict write access to evcc. Test metering first, then control at low power under supervision. Configure price and charge target in evcc.
+
+Under hoymiles/evcc/FIRST_SERIAL the bridge publishes power in W (positive discharge), capacity in kWh, weighted soc in percent and requested mode every 5 seconds. Send non-retained numeric commands to set. Mode 1 restores the previous EMS mode, 2 holds at zero or tracks surplus with an optional grid sensor (W, positive import, 100 W margin), 3 requests charging. Transient import is possible during surplus tracking. Other values release control. Mode is not hardware acknowledgement.
+
+The watchdog repeats active commands every 15 seconds. The bridge checks every 5 seconds and attempts zero power and EMS restoration after 45 seconds without renewal or 60 seconds without fresh SOC or power from any member. A live EMS report within 5 minutes is required to take control. Retained replays are ignored. While disconnected restoration waits for reconnection. A Home Assistant crash loses the saved mode. Verify the device timeout and restore the EMS manually if needed. Direct MQTT publishers bypass the integration lock.
+
+**Grenzen der Beta** – Der gemeldete Modus bestätigt keine Geräteaktion. Nach 45 Sekunden ohne EVCC-Signal oder 60 Sekunden ohne aktuelle Leistung oder SOC versucht die Integration beim nächsten 5-Sekunden-Check, auf 0 W und den vorherigen EMS-Modus zurückzustellen. Dafür muss MQTT erreichbar sein. Bei einem HA-Absturz geht der gespeicherte Modus verloren. Prüfe dann den EMS-Modus am Gerät. Direkte MQTT-Befehle anderer Anwendungen kann die Integration nicht sperren.
+
+## Installation and rollback
+
 
 Download the branch ZIP and back up the installed component. Replace only
 `custom_components/hoymiles_mqtt_battery` under the Home Assistant configuration
