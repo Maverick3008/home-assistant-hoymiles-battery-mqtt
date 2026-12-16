@@ -1,5 +1,7 @@
 # Hoymiles MQTT Battery
 
+[EVCC beta setup and limitations](BETA.md) · [Example](examples/evcc.yaml)
+
 Home Assistant custom integration for Hoymiles MS-A2 and HiBattery AC batteries via MQTT.
 
 ## Version 0.3.0

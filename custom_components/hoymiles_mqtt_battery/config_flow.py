@@ -27,6 +27,11 @@ def global_schema(defaults=None):
         vol.Optional(CONF_CREATE_GROUP_SENSORS, default=d.get(CONF_CREATE_GROUP_SENSORS,True)): bool,
         vol.Optional(CONF_CREATE_INDIVIDUAL_SPLIT_POWER, default=d.get(CONF_CREATE_INDIVIDUAL_SPLIT_POWER,True)): bool,
         vol.Optional(CONF_ENABLE_DIAGNOSTICS, default=d.get(CONF_ENABLE_DIAGNOSTICS,True)): bool,
+        vol.Optional("evcc_enabled", default=d.get("evcc_enabled", False)): bool,
+        vol.Optional("evcc_watts", default=d.get("evcc_watts", 500)): vol.All(
+            vol.Coerce(int), vol.Range(min=1, max=2000)
+        ),
+        vol.Optional("evcc_grid", default=d.get("evcc_grid", "")): str,
         vol.Optional("source", default=d.get("source", "auto")): str,
         **{vol.Optional(k, default=d.get(k, False)): bool for k in ("electrical", "counters", "system_values", "heating")},
     })
