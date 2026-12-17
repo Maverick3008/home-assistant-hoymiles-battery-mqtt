@@ -2,6 +2,8 @@
 
 Home Assistant custom integration for Hoymiles MS-A2 and HiBattery AC batteries via MQTT.
 
+**evcc beta** · [Add a home battery](docs/evcc.md) · [Deutsche Anleitung](docs/evcc.de.md)
+
 ## Version 0.3.0
 
 Battery and group readings are shown separately. Enable optional sensors and select the system source in the integration options. Daily and cumulative energy is now in **kWh**, while power stays in **W**. If your templates already convert these sensors from Wh to kWh, remove that conversion. See the [changelog](CHANGELOG.md) for details.

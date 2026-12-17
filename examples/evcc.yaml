@@ -1,0 +1,30 @@
+# Merge into evcc.yaml. Configure the same MQTT broker as Home Assistant.
+# Replace FIRST_SERIAL in all four topics (first configured battery, no MSA-).
+meters:
+  - name: hoymiles
+    type: custom
+    power:
+      source: mqtt
+      topic: hoymiles/evcc/FIRST_SERIAL/power
+      timeout: 20s
+    soc:
+      source: mqtt
+      topic: hoymiles/evcc/FIRST_SERIAL/soc
+      timeout: 20s
+    capacity:
+      source: mqtt
+      topic: hoymiles/evcc/FIRST_SERIAL/capacity
+      timeout: 20s
+    batteryModes: [normal, holddischarge, charge]
+    batteryMode:
+      source: watchdog
+      timeout: 30s
+      reset: ["1"]
+      set:
+        source: mqtt
+        topic: hoymiles/evcc/FIRST_SERIAL/set
+        retained: false
+
+site:
+  meters:
+    battery: [hoymiles]

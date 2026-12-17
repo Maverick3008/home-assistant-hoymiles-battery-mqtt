@@ -2,6 +2,8 @@
 
 Home-Assistant-Custom-Integration für Hoymiles MS-A2 und HiBattery AC per MQTT.
 
+**evcc-Beta** · [Hausbatterie in evcc hinzufügen](docs/evcc.de.md) · [Vorlage für die Oberfläche](examples/evcc-ui.yaml) · [Vorlage für evcc.yaml](examples/evcc.yaml)
+
 ## Version 0.3.0
 
 Einzelakku- und Gruppenwerte werden getrennt angezeigt. Optionale Sensoren und die Systemquelle lassen sich in den Integrationsoptionen einstellen. Tages- und Gesamtenergie werden jetzt in **kWh** angezeigt, Leistung weiterhin in **W**. Falls eigene Vorlagen bisher von Wh in kWh umrechnen, entferne diese Umrechnung. Details stehen im [Changelog](CHANGELOG.md).
