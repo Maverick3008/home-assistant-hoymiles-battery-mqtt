@@ -33,6 +33,29 @@ class EvccBridge:
         self.deadline = 0
         self.mode = "1"
         self.closed = False
+        self.last_command = None
+        self.last_seen = -float("inf")
+        self.requested = 0
+        self.failsafe = False
+        self.diagnostics = {}
+        self.refresh()
+
+    def refresh(self):
+        """Publish a consistent snapshot after all group writes have finished."""
+        active = bool(self.previous) and self.mode in ("2", "3") and not self.failsafe
+        recent = monotonic() - self.last_seen < LEASE
+        snapshot = {
+            "evcc_active": active,
+            "evcc_mode": {"2": "holddischarge", "3": "charge"}[self.mode] if active else "normal",
+            "evcc_requested_power": self.requested if active else 0,
+            "evcc_last_command": self.last_command,
+            "evcc_connected": recent and mqtt.is_connected(self.hub.hass),
+            "evcc_failsafe": self.failsafe,
+            "evcc_hold": active and self.mode == "2",
+        }
+        if snapshot != self.diagnostics:
+            self.diagnostics = snapshot
+            self.hub._notify_listeners()
 
     async def start(self):
         hub = self.hub
@@ -77,11 +100,16 @@ class EvccBridge:
         async with self.hub.control_lock:
             if self.closed:
                 return
-            if msg.payload not in ("2", "3") or received + LEASE <= monotonic():
-                await self.release()
+            if msg.payload not in ("1", "2", "3") or received + LEASE <= monotonic():
+                await self.release(fault=True)
+                return
+            self.last_seen = received
+            self.last_command = datetime.now(timezone.utc)
+            if msg.payload == "1":
+                await self.release(fault=False)
                 return
             if self.previous and (self.mode == "1" or received >= self.deadline):
-                await self.release()
+                await self.release(fault=True)
                 return
             self.deadline = received + LEASE
             if self.mode != msg.payload:
@@ -111,7 +139,7 @@ class EvccBridge:
         targets = self.targets()
         if (not targets or monotonic() >= self.deadline or not self.ready()
                 or not mqtt.is_connected(hub.hass)):
-            await self.release()
+            await self.release(fault=True)
             return
         if not self.previous:
             for s in targets:
@@ -119,6 +147,7 @@ class EvccBridge:
                 if (mode not in (EMS_MODE_GENERAL, EMS_MODE_TOU_PLAN)
                         or monotonic() - when > 300
                         or hub.battery_value(s, VALUE_EMS_MODE) != mode):
+                    await self.release(fault=True)
                     return
             self.previous = {s: self.reported[s][0] for s in targets}
         try:
@@ -128,11 +157,18 @@ class EvccBridge:
                     if hub.battery_value(s, VALUE_EMS_MODE) != EMS_MODE_MQTT_CONTROL:
                         await hub._write_ems_mode(s, EMS_MODE_MQTT_CONTROL)
                     await hub._write_power_control(s, -share)
+                self.requested = share * len(targets)
+                self.failsafe = False
         except Exception:
             _LOG.exception("EVCC failed to set battery power")
-            await self.release()
+            await self.release(fault=True)
+            return
+        self.refresh()
 
-    async def release(self):
+    async def release(self, *, fault=None):
+        if fault is not None:
+            self.failsafe = fault
+        self.requested = 0
         self.mode = "1"
         self.deadline = 0
         hub = self.hub
@@ -150,6 +186,10 @@ class EvccBridge:
             except Exception:
                 _LOG.exception("EVCC could not restore EMS mode, retrying")
 
+        if self.previous:
+            self.failsafe = True
+        self.refresh()
+
     async def tick(self, _now):
         hub = self.hub
         async with hub.control_lock:
@@ -160,6 +200,8 @@ class EvccBridge:
                     await self.release()
                 else:
                     await self.apply()
+            else:
+                self.refresh()
             if not self.ready() or not mqtt.is_connected(hub.hass):
                 return
             values = {

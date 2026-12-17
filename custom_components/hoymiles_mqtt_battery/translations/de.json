@@ -114,6 +114,20 @@
   },
   "entity": {
     "sensor": {
+      "evcc_mode": {
+        "name": "EVCC Betriebsmodus",
+        "state": {
+          "normal": "Normalbetrieb",
+          "holddischarge": "Entladesperre",
+          "charge": "Netzladung"
+        }
+      },
+      "evcc_requested_power": {
+        "name": "EVCC Angeforderte Ladeleistung"
+      },
+      "evcc_last_command": {
+        "name": "EVCC Letzter Steuerbefehl"
+      },
       "soc": {
         "name": "Ladezustand"
       },
@@ -323,6 +337,18 @@
       }
     },
     "binary_sensor": {
+      "evcc_active": {
+        "name": "EVCC Steuerung aktiv"
+      },
+      "evcc_connected": {
+        "name": "EVCC Verbindung aktiv"
+      },
+      "evcc_failsafe": {
+        "name": "EVCC Sicherheitsabschaltung aktiv"
+      },
+      "evcc_hold": {
+        "name": "EVCC Entladesperre aktiv"
+      },
       "heat": {
         "name": "Batterieheizung"
       },
