@@ -1,10 +1,16 @@
-# Hoymiles MQTT Battery 0.4.0-beta.2
+# Hoymiles MQTT Battery 0.4.0-beta.3
+
+## Kurzer evcc-Neustart / Short evcc restart
+
+Beim Wechsel von Netzladung auf Normalbetrieb fordert die Integration sofort 0 W an und hält den MQTT-Modus für 30 Sekunden. Auch ein planmäßiges Ladeende hat diese kurze Entladesperre. Ein erneuter Ladebefehl innerhalb der Frist setzt die Ladung ohne erneute EMS-Übernahme fort. Wiederholte Normalbefehle verlängern die Frist nicht. Ohne Folgeauftrag kehrt der Akku in den vorherigen EMS-Modus zurück. Bei fehlender Verbindung, veralteten Messwerten oder einem HA-Neustart bietet diese Pause keinen Schutz. Prüfe die gemessene Leistung.
+
+When grid charging switches to normal, the bridge requests 0 W immediately and keeps control for 30 seconds, including at a scheduled stop. Charging can resume during that window without another EMS takeover. Repeated normal commands do not extend the window. Otherwise the previous EMS mode is restored. The pause does not cover lost connections, stale telemetry or HA restarts. Verify actual power.
 
 ## EVCC-Diagnose am Gruppengerät / Group diagnostics
 
-Bei aktivierter EVCC-Option erscheinen automatisch sieben Diagnose-Entitäten. Die Anzeigen beschreiben die lokale Steuerung. Prüfe die tatsächliche Ladeleistung und den EMS-Modus separat am Gerät. Der Zeitstempel wird nach einem Neustart erst mit dem nächsten gültigen Befehl gesetzt.
+Bei aktivierter EVCC-Option erscheinen automatisch acht Diagnose-Entitäten. Die Anzeigen beschreiben die lokale Steuerung. Prüfe die tatsächliche Ladeleistung und den EMS-Modus separat am Gerät. Der Zeitstempel wird nach einem Neustart erst mit dem nächsten gültigen Befehl gesetzt.
 
-With evcc enabled, seven diagnostic entities appear on the group device. They describe local control. Verify actual power and EMS mode separately. The last command timestamp is unknown after startup until a valid command arrives.
+With evcc enabled, eight diagnostic entities appear on the group device. They describe local control. Verify actual power and EMS mode separately. The last command timestamp is unknown after startup until a valid command arrives.
 
 | Entität | Bedeutung | Meaning |
 | --- | --- | --- |
@@ -14,7 +20,8 @@ With evcc enabled, seven diagnostic entities appear on the group device. They de
 | EVCC Letzter Steuerbefehl | Zeitpunkt des letzten gültigen Befehls inklusive Wiederholungen | Last valid command including renewals |
 | EVCC Verbindung aktiv | MQTT verbunden und gültiger Befehl in den letzten 45 s. Im Normalbetrieb ohne Wiederholungen ist Aus erwartbar. | Broker connected and valid command within 45 s. Off is expected during idle periods without renewals. |
 | EVCC Sicherheitsabschaltung aktiv | Auftrag abgelehnt, abgebrochen oder Rückstellung ausstehend. Bleibt bis zum erfolgreichen Befehl aktiv. | Command rejected, aborted or restoration pending. Cleared by a successful command. |
-| EVCC Entladesperre aktiv | Expliziter Haltemodus (2). Bei Netzladung (3) bleibt diese Anzeige aus. | Explicit hold (2) only. Off during charging (3). |
+| EVCC Entladesperre aktiv | Haltemodus (2) einschließlich der 30-Sekunden-Pause | Hold mode (2), including the 30-second pause |
+| EVCC Grund der Sicherheitsabschaltung | Befehlsfehler, Zeitüberschreitung, MQTT, Messwerte, Steuerziel, EMS, Schreibfehler oder offene Rückstellung | Command, timeout, MQTT, readings, target, EMS, write or pending restoration |
 
 
 ## EVCC einrichten
@@ -31,7 +38,7 @@ Bei Entladesperre fordert die Integration 0 W an. Für PV-Laden während der Spe
 
 Back up and replace the component as described below. Keep competing automations off and start in general or tou_plan. Enable evcc in settings. Select the master serial for coupled units, independent for separate batteries only. Auto with multiple units is read-only. Independent units divide the 500 W default group limit equally, rounded down (configurable 1–2000 W total). Check equipment limits. Merge [the example](examples/evcc.yaml) into an evcc installation supporting batteryModes and watchdog on the same broker. Replace FIRST_SERIAL with the first configured serial without MSA-. Restrict write access to evcc. Test metering first, then control at low power under supervision. Configure price and charge target in evcc.
 
-Under hoymiles/evcc/FIRST_SERIAL the bridge publishes power in W (positive discharge), capacity in kWh, weighted soc in percent and requested mode every 5 seconds. Send non-retained numeric commands to set. Mode 1 restores the previous EMS mode, 2 holds at zero or tracks surplus with an optional grid sensor (W, positive import, 100 W margin), 3 requests charging. Transient import is possible during surplus tracking. Other values release control. Mode is not hardware acknowledgement.
+Under hoymiles/evcc/FIRST_SERIAL the bridge publishes power in W (positive discharge), capacity in kWh, weighted soc in percent and requested mode every 5 seconds. Send non-retained numeric commands to set. Mode 1 restores the previous EMS mode after the transition described above, 2 holds at zero or tracks surplus with an optional grid sensor (W, positive import, 100 W margin), 3 requests charging. Transient import is possible during surplus tracking. Other values release control. Mode is not hardware acknowledgement.
 
 The watchdog repeats active commands every 15 seconds. The bridge checks every 5 seconds and attempts zero power and EMS restoration after 45 seconds without renewal or 60 seconds without fresh SOC or power from any member. A live EMS report within 5 minutes is required to take control. Retained replays are ignored. While disconnected restoration waits for reconnection. A Home Assistant crash loses the saved mode. Verify the device timeout and restore the EMS manually if needed. Direct MQTT publishers bypass the integration lock.
 

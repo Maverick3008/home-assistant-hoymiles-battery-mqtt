@@ -114,6 +114,20 @@
   },
   "entity": {
     "sensor": {
+      "evcc_failsafe_reason": {
+        "name": "EVCC fail-safe reason",
+        "state": {
+          "none": "No fault",
+          "command": "Invalid command",
+          "timeout": "Command expired",
+          "mqtt": "MQTT disconnected",
+          "telemetry": "Missing or stale readings",
+          "target": "No control target",
+          "ems": "Missing, stale or incompatible EMS mode",
+          "write": "Control write failed",
+          "restore": "EMS restoration pending"
+        }
+      },
       "evcc_mode": {
         "name": "EVCC Operating mode",
         "state": {
