@@ -114,6 +114,20 @@
   },
   "entity": {
     "sensor": {
+      "evcc_failsafe_reason": {
+        "name": "EVCC Grund der Sicherheitsabschaltung",
+        "state": {
+          "none": "Kein Fehler",
+          "command": "Ungültiger Befehl",
+          "timeout": "Steuerbefehl abgelaufen",
+          "mqtt": "MQTT getrennt",
+          "telemetry": "Messwerte fehlen oder sind veraltet",
+          "target": "Steuerziel fehlt",
+          "ems": "EMS-Modus fehlt, ist veraltet oder ungeeignet",
+          "write": "Steuerbefehl fehlgeschlagen",
+          "restore": "EMS-Rückstellung ausstehend"
+        }
+      },
       "evcc_mode": {
         "name": "EVCC Betriebsmodus",
         "state": {

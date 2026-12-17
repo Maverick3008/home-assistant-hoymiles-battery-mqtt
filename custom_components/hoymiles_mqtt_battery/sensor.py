@@ -12,6 +12,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import *
 from .hub import HoymilesMqttHub
+from .evcc import FAULTS
 
 @dataclass(frozen=True, kw_only=True)
 class Desc(SensorEntityDescription):
@@ -60,6 +61,7 @@ def evcc_desc(key, device_class, **kwargs):
 
 
 EVCC_DESCS = (
+    evcc_desc("evcc_failsafe_reason", SensorDeviceClass.ENUM, options=list(FAULTS)),
     evcc_desc("evcc_mode", SensorDeviceClass.ENUM, options=["normal", "holddischarge", "charge"]),
     evcc_desc("evcc_requested_power", SensorDeviceClass.POWER, native_unit_of_measurement=UnitOfPower.WATT),
     evcc_desc("evcc_last_command", SensorDeviceClass.TIMESTAMP),

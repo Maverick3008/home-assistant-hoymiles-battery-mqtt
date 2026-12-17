@@ -71,6 +71,7 @@ class TestEvcc:
         assert [v for _, v in self.messages()].count("-499.0") == 2
         h.evcc.deadline = 0
         asyncio.run(h.evcc.tick(None))
+        assert h.evcc.reason == "timeout"
         assert not h.evcc.previous
         assert [v for _, v in self.messages()].count("general") == 2
 
@@ -125,7 +126,7 @@ class TestEvcc:
         def read(key):
             return h.evcc.diagnostics["evcc_" + key]
 
-        assert len(h.evcc.diagnostics) == 7
+        assert len(h.evcc.diagnostics) == 8
         assert read("last_command") is None
         asyncio.run(send(h, "3", True))
         assert not read("connected")
@@ -156,6 +157,86 @@ class TestEvcc:
         self.publish.assert_not_awaited()
 
 
+    def test_restart_replays(self):
+        async def replay():
+            for delay in (4, 5):
+                self.publish.reset_mock()
+                with patch("custom_components.hoymiles_mqtt_battery.evcc.monotonic") as clock:
+                    clock.return_value = 100
+                    h = simulate(evcc_watts=1200)
+                    await send(h, "3")
+                    h._handle_message("B", "system/state", '{"ems_mode":"mqtt_ctrl"}')
+                    clock.return_value = 110
+                    await send(h, "1")
+                    end = h.evcc.hold_until
+                    assert end == 140 and h.evcc.diagnostics["evcc_hold"]
+                    assert h.evcc.requested == 0 and not h.evcc.failsafe
+                    clock.return_value = 110 + delay
+                    await send(h, "3")
+                    await h.evcc.finish_hold(end)
+                    assert h.evcc.timer is None and h.evcc.requested == 1200
+                    assert h.evcc.previous == {"B": "general"}
+                    assert [v for _, v in self.messages()] == ["mqtt_ctrl", "-1200.0", "0.0", "-1200.0"]
+        asyncio.run(replay())
+
+    def test_grace_expires_once(self):
+        async def check():
+            with patch("custom_components.hoymiles_mqtt_battery.evcc.monotonic") as clock:
+                clock.return_value = 100
+                h = simulate(evcc_grid="sensor.grid")
+                await send(h, "3")
+                await send(h, "1")
+                clock.return_value = 129
+                await send(h, "1")
+                await h.evcc.tick(None)
+                assert h.evcc.hold_until == 130 and h.evcc.watts() == 0
+                h.hass.states.get.assert_not_called()
+                clock.return_value = 130
+                await h.evcc.tick(None)
+                assert not h.evcc.previous and h.evcc.timer is None
+                assert h.battery_value("B", "ems_mode") == "general"
+                assert h.evcc.reason == "none"
+        asyncio.run(check())
+
+    def test_grace_timer_and_cancel(self):
+        async def check():
+            h = simulate()
+            h.hass.async_create_task = asyncio.create_task
+            with patch("custom_components.hoymiles_mqtt_battery.evcc.GRACE", 0.02):
+                await send(h, "3")
+                await send(h, "1")
+                await asyncio.sleep(0.06)
+                assert h.evcc.timer is None and not h.evcc.previous
+                h._handle_message("B", "system/state", '{"ems_mode":"general"}')
+                await send(h, "3")
+                await send(h, "1")
+                await send(h, "2")
+                assert not h.evcc.hold_until and h.evcc.mode == "2"
+                await h.async_stop()
+                assert not h.evcc.previous
+        asyncio.run(check())
+
+    def test_grace_faults(self):
+        h = simulate()
+        asyncio.run(send(h, "3"))
+        asyncio.run(send(h, "1"))
+        h.evcc.seen["B", "soc"] -= 65
+        asyncio.run(h.evcc.tick(None))
+        assert not h.evcc.hold_until and not h.evcc.previous
+        assert h.evcc.diagnostics["evcc_failsafe_reason"] == "telemetry"
+        h = simulate()
+        asyncio.run(send(h, "3"))
+        asyncio.run(send(h, "1"))
+        self.connected.return_value = False
+        asyncio.run(h.evcc.tick(None))
+        assert h.evcc.reason == "mqtt" and not h.evcc.hold_until
+        self.connected.return_value = True
+        asyncio.run(h.evcc.tick(None))
+        assert not h.evcc.previous and h.evcc.reason == "mqtt"
+        asyncio.run(send(h, "1"))
+        assert not h.evcc.failsafe
+
+
 def test_platforms_evcc():
     from custom_components.hoymiles_mqtt_battery import sensor, binary_sensor
     for enabled in (True, False):
@@ -166,12 +247,12 @@ def test_platforms_evcc():
             for platform in (sensor, binary_sensor):
                 asyncio.run(platform.async_setup_entry(h.hass, entry, entities.extend))
         diagnostics = [e for e in entities if "_evcc_" in e.unique_id]
-        assert len(diagnostics) == (7 if enabled else 0)
+        assert len(diagnostics) == (8 if enabled else 0)
         if enabled:
-            assert len({e.unique_id for e in diagnostics}) == 7
+            assert len({e.unique_id for e in diagnostics}) == 8
             for entity in diagnostics:
                 assert entity.device_info["identifiers"] == {("hoymiles_mqtt_battery", "group_abc")}
                 if isinstance(entity, binary_sensor.EvccStatus):
                     assert entity.read() is False
                 else:
-                    assert entity.native_value in ("normal", 0, None)
+                    assert entity.native_value in ("normal", "none", 0, None)

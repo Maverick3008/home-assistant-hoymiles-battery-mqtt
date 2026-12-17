@@ -18,6 +18,9 @@ from .const import (
 _LOG = logging.getLogger(__name__)
 LEASE = 45
 FRESH = 60
+GRACE = 30
+FAULTS = ("none", "command", "timeout", "mqtt", "telemetry", "target",
+          "ems", "write", "restore")
 
 
 class EvccBridge:
@@ -36,9 +39,26 @@ class EvccBridge:
         self.last_command = None
         self.last_seen = -float("inf")
         self.requested = 0
-        self.failsafe = False
+        self.reason = "none"
+        self.hold_until = 0
+        self.timer = None
         self.diagnostics = {}
         self.refresh()
+
+    @property
+    def failsafe(self):
+        return self.reason != "none"
+
+    def cancel_hold(self):
+        if self.timer is not None:
+            self.timer.cancel()
+            self.timer = None
+        self.hold_until = 0
+
+    async def finish_hold(self, deadline):
+        async with self.hub.control_lock:
+            if not self.closed and self.hold_until == deadline:
+                await self.release()
 
     def refresh(self):
         """Publish a consistent snapshot after all group writes have finished."""
@@ -51,6 +71,7 @@ class EvccBridge:
             "evcc_last_command": self.last_command,
             "evcc_connected": recent and mqtt.is_connected(self.hub.hass),
             "evcc_failsafe": self.failsafe,
+            "evcc_failsafe_reason": self.reason,
             "evcc_hold": active and self.mode == "2",
         }
         if snapshot != self.diagnostics:
@@ -100,24 +121,55 @@ class EvccBridge:
         async with self.hub.control_lock:
             if self.closed:
                 return
-            if msg.payload not in ("1", "2", "3") or received + LEASE <= monotonic():
-                await self.release(fault=True)
+            if msg.payload not in ("1", "2", "3"):
+                await self.release("command")
+                return
+            now = monotonic()
+            if received + LEASE <= now:
+                await self.release("timeout")
                 return
             self.last_seen = received
             self.last_command = datetime.now(timezone.utc)
+            if self.previous and self.mode == "1":
+                # Complete any failed restore before accepting new control.
+                await self.release()
+                return
+            if self.hold_until and now >= self.hold_until:
+                await self.release()
+                return
+            if self.previous and now >= self.deadline:
+                await self.release("timeout")
+                return
             if msg.payload == "1":
-                await self.release(fault=False)
+                if self.hold_until:
+                    # Repeated normal commands must not extend the pause.
+                    self.refresh()
+                elif self.mode == "3" and self.previous and received + GRACE > now:
+                    # evcc sends normal on shutdown. Stop charging now, retain
+                    # ownership at 0 W briefly for a possible restart.
+                    self.mode = "2"
+                    self.changed = now
+                    self.deadline = received + LEASE
+                    self.hold_until = end = received + GRACE
+                    self.timer = asyncio.get_running_loop().call_later(
+                        end - now, lambda: self.hub.hass.async_create_task(
+                            self.finish_hold(end)
+                        )
+                    )
+                    await self.apply()
+                else:
+                    await self.release("none")
                 return
-            if self.previous and (self.mode == "1" or received >= self.deadline):
-                await self.release(fault=True)
-                return
+            self.cancel_hold()
             self.deadline = received + LEASE
             if self.mode != msg.payload:
-                self.changed = monotonic()
+                self.changed = now
             self.mode = msg.payload
             await self.apply()
 
     def watts(self):
+        if self.hold_until:
+            return 0
         if self.mode == "3":
             return self.limit
         # A zero setpoint freezes both directions. Only use measured surplus
@@ -137,9 +189,20 @@ class EvccBridge:
     async def apply(self):
         hub = self.hub
         targets = self.targets()
-        if (not targets or monotonic() >= self.deadline or not self.ready()
-                or not mqtt.is_connected(hub.hass)):
-            await self.release(fault=True)
+        if not mqtt.is_connected(hub.hass):
+            await self.release("mqtt")
+            return
+        if not targets:
+            await self.release("target")
+            return
+        if self.hold_until and monotonic() >= self.hold_until:
+            await self.release()
+            return
+        if monotonic() >= self.deadline:
+            await self.release("timeout")
+            return
+        if not self.ready():
+            await self.release("telemetry")
             return
         if not self.previous:
             for s in targets:
@@ -147,7 +210,7 @@ class EvccBridge:
                 if (mode not in (EMS_MODE_GENERAL, EMS_MODE_TOU_PLAN)
                         or monotonic() - when > 300
                         or hub.battery_value(s, VALUE_EMS_MODE) != mode):
-                    await self.release(fault=True)
+                    await self.release("ems")
                     return
             self.previous = {s: self.reported[s][0] for s in targets}
         try:
@@ -158,16 +221,17 @@ class EvccBridge:
                         await hub._write_ems_mode(s, EMS_MODE_MQTT_CONTROL)
                     await hub._write_power_control(s, -share)
                 self.requested = share * len(targets)
-                self.failsafe = False
+                self.reason = "none"
         except Exception:
             _LOG.exception("EVCC failed to set battery power")
-            await self.release(fault=True)
+            await self.release("write")
             return
         self.refresh()
 
-    async def release(self, *, fault=None):
-        if fault is not None:
-            self.failsafe = fault
+    async def release(self, reason=None):
+        self.cancel_hold()
+        if reason is not None:
+            self.reason = reason
         self.requested = 0
         self.mode = "1"
         self.deadline = 0
@@ -187,7 +251,7 @@ class EvccBridge:
                 _LOG.exception("EVCC could not restore EMS mode, retrying")
 
         if self.previous:
-            self.failsafe = True
+            self.reason = "restore" if mqtt.is_connected(hub.hass) else "mqtt"
         self.refresh()
 
     async def tick(self, _now):
