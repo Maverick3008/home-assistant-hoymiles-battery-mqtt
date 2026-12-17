@@ -160,10 +160,10 @@ class TestEvcc:
     def test_restart_replays(self):
         async def replay():
             for delay in (4, 5):
-                h = simulate(evcc_watts=1200)
                 self.publish.reset_mock()
                 with patch("custom_components.hoymiles_mqtt_battery.evcc.monotonic") as clock:
                     clock.return_value = 100
+                    h = simulate(evcc_watts=1200)
                     await send(h, "3")
                     h._handle_message("B", "system/state", '{"ems_mode":"mqtt_ctrl"}')
                     clock.return_value = 110
@@ -181,9 +181,9 @@ class TestEvcc:
 
     def test_grace_expires_once(self):
         async def check():
-            h = simulate(evcc_grid="sensor.grid")
             with patch("custom_components.hoymiles_mqtt_battery.evcc.monotonic") as clock:
                 clock.return_value = 100
+                h = simulate(evcc_grid="sensor.grid")
                 await send(h, "3")
                 await send(h, "1")
                 clock.return_value = 129
