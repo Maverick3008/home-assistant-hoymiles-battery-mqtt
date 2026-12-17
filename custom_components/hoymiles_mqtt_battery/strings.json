@@ -114,6 +114,20 @@
   },
   "entity": {
     "sensor": {
+      "evcc_mode": {
+        "name": "EVCC Operating mode",
+        "state": {
+          "normal": "Normal",
+          "holddischarge": "Discharge hold",
+          "charge": "Grid charging"
+        }
+      },
+      "evcc_requested_power": {
+        "name": "EVCC Requested charge power"
+      },
+      "evcc_last_command": {
+        "name": "EVCC Last command"
+      },
       "soc": {
         "name": "State of Charge"
       },
@@ -323,6 +337,18 @@
       }
     },
     "binary_sensor": {
+      "evcc_active": {
+        "name": "EVCC Control active"
+      },
+      "evcc_connected": {
+        "name": "EVCC Command signal active"
+      },
+      "evcc_failsafe": {
+        "name": "EVCC Fail-safe active"
+      },
+      "evcc_hold": {
+        "name": "EVCC Discharge hold active"
+      },
       "heat": {
         "name": "Battery heating"
       },

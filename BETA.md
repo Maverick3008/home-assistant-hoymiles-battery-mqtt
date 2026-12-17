@@ -1,4 +1,21 @@
-# Hoymiles MQTT Battery 0.4.0-beta.1
+# Hoymiles MQTT Battery 0.4.0-beta.2
+
+## EVCC-Diagnose am Gruppengerät / Group diagnostics
+
+Bei aktivierter EVCC-Option erscheinen automatisch sieben Diagnose-Entitäten. Die Anzeigen beschreiben die lokale Steuerung. Prüfe die tatsächliche Ladeleistung und den EMS-Modus separat am Gerät. Der Zeitstempel wird nach einem Neustart erst mit dem nächsten gültigen Befehl gesetzt.
+
+With evcc enabled, seven diagnostic entities appear on the group device. They describe local control. Verify actual power and EMS mode separately. The last command timestamp is unknown after startup until a valid command arrives.
+
+| Entität | Bedeutung | Meaning |
+| --- | --- | --- |
+| EVCC Steuerung aktiv | Die Integration hat die Steuerung übernommen. | Local control is active. |
+| EVCC Betriebsmodus | Normalbetrieb, Entladesperre oder Netzladung | Normal, discharge hold or grid charge |
+| EVCC Angeforderte Ladeleistung | Summe der gesendeten Sollwerte in W, Laden positiv | Combined requested watts, positive for charging |
+| EVCC Letzter Steuerbefehl | Zeitpunkt des letzten gültigen Befehls inklusive Wiederholungen | Last valid command including renewals |
+| EVCC Verbindung aktiv | MQTT verbunden und gültiger Befehl in den letzten 45 s. Im Normalbetrieb ohne Wiederholungen ist Aus erwartbar. | Broker connected and valid command within 45 s. Off is expected during idle periods without renewals. |
+| EVCC Sicherheitsabschaltung aktiv | Auftrag abgelehnt, abgebrochen oder Rückstellung ausstehend. Bleibt bis zum erfolgreichen Befehl aktiv. | Command rejected, aborted or restoration pending. Cleared by a successful command. |
+| EVCC Entladesperre aktiv | Expliziter Haltemodus (2). Bei Netzladung (3) bleibt diese Anzeige aus. | Explicit hold (2) only. Off during charging (3). |
+
 
 ## EVCC einrichten
 
