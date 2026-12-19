@@ -61,6 +61,8 @@ def evcc_desc(key, device_class, **kwargs):
 
 
 EVCC_DESCS = (
+    evcc_desc("evcc_write_errors", None),
+    evcc_desc("evcc_last_write_error", SensorDeviceClass.TIMESTAMP),
     evcc_desc("evcc_failsafe_reason", SensorDeviceClass.ENUM, options=list(FAULTS)),
     evcc_desc("evcc_mode", SensorDeviceClass.ENUM, options=["normal", "holddischarge", "charge"]),
     evcc_desc("evcc_requested_power", SensorDeviceClass.POWER, native_unit_of_measurement=UnitOfPower.WATT),
@@ -102,7 +104,7 @@ class BaseSensor(SensorEntity):
             self.async_write_ha_state()
     @property
     def available(self):
-        return self.entity_description.key == "evcc_last_command" or self.native_value is not None
+        return self.entity_description.key in ("evcc_last_command", "evcc_last_write_error") or self.native_value is not None
 
 class BatterySensor(BaseSensor):
     def __init__(self, hub, entry, serial, desc):

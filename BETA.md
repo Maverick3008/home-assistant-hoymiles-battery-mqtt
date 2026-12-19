@@ -1,4 +1,14 @@
-# Hoymiles MQTT Battery 0.4.0-beta.3
+# Hoymiles MQTT Battery 0.4.0-beta.4
+
+## MQTT-Schreibfehler und Wiederanlauf / MQTT writes and recovery
+
+Pro Steuerungsversuch gelten maximal 10 Sekunden. Bei bestehender Verbindung und frischen Messwerten folgen bis zu drei Wiederholungen mit je einer Sekunde Pause. Nur ein neuer evcc-Befehl verlängert die 45 Sekunden. Ein Moduswechsel verwirft ausstehende Wiederholungen. Bei unverändertem Sollwert im MQTT-Modus erfolgt die Auffrischung nach etwa 20 Sekunden. Nach dem vierten Fehler versucht die Integration, 0 W und den vorherigen EMS-Modus einzustellen.
+
+Nach einem HA-Neustart darf ein lokal gespeicherter EMS-Rückkehrmodus für dieselbe Gruppe und dieselben Steuerziele aushelfen, wenn er jünger als fünf Minuten ist. Es braucht aktuelle Messwerte aller Akkus und einen neuen evcc-Befehl. Die Integration speichert keinen Ladeauftrag.
+
+Each control attempt has a 10-second limit. With fresh readings and a connected broker, up to three retries follow at one-second intervals after failure. Only fresh evcc commands renew the 45-second deadline. Mode changes cancel pending retries. Unchanged setpoints in MQTT mode refresh after about 20 seconds. On the fourth failure the bridge attempts zero power and EMS restoration.
+
+After HA restarts, a saved EMS return mode less than five minutes old can be used for the same group and targets. Live readings from all members and a new evcc command are required. No charging command is stored.
 
 ## Kurzer evcc-Neustart / Short evcc restart
 
@@ -8,9 +18,9 @@ When grid charging switches to normal, the bridge requests 0 W immediately and k
 
 ## EVCC-Diagnose am Gruppengerät / Group diagnostics
 
-Bei aktivierter EVCC-Option erscheinen automatisch acht Diagnose-Entitäten. Die Anzeigen beschreiben die lokale Steuerung. Prüfe die tatsächliche Ladeleistung und den EMS-Modus separat am Gerät. Der Zeitstempel wird nach einem Neustart erst mit dem nächsten gültigen Befehl gesetzt.
+Bei aktivierter EVCC-Option erscheinen automatisch zehn Diagnose-Entitäten. Die Anzeigen beschreiben die lokale Steuerung. Prüfe die tatsächliche Ladeleistung und den EMS-Modus separat am Gerät. Der Zeitstempel wird nach einem Neustart erst mit dem nächsten gültigen Befehl gesetzt.
 
-With evcc enabled, eight diagnostic entities appear on the group device. They describe local control. Verify actual power and EMS mode separately. The last command timestamp is unknown after startup until a valid command arrives.
+With evcc enabled, ten diagnostic entities appear on the group device. They describe local control. Verify actual power and EMS mode separately. The last command timestamp is unknown after startup until a valid command arrives.
 
 | Entität | Bedeutung | Meaning |
 | --- | --- | --- |
@@ -18,6 +28,8 @@ With evcc enabled, eight diagnostic entities appear on the group device. They de
 | EVCC Betriebsmodus | Normalbetrieb, Entladesperre oder Netzladung | Normal, discharge hold or grid charge |
 | EVCC Angeforderte Ladeleistung | Summe der gesendeten Sollwerte in W, Laden positiv | Combined requested watts, positive for charging |
 | EVCC Letzter Steuerbefehl | Zeitpunkt des letzten gültigen Befehls inklusive Wiederholungen | Last valid command including renewals |
+| EVCC MQTT-Schreibfehler seit Start | Fehlgeschlagene Steuerungs- und Rückstellversuche seit Integrationsstart | Failed control and restore attempts since integration startup |
+| EVCC Letzter MQTT-Schreibfehler | Zeitpunkt des letzten Fehlversuchs | Last failed attempt |
 | EVCC Verbindung aktiv | MQTT verbunden und gültiger Befehl in den letzten 45 s. Im Normalbetrieb ohne Wiederholungen ist Aus erwartbar. | Broker connected and valid command within 45 s. Off is expected during idle periods without renewals. |
 | EVCC Sicherheitsabschaltung aktiv | Auftrag abgelehnt, abgebrochen oder Rückstellung ausstehend. Bleibt bis zum erfolgreichen Befehl aktiv. | Command rejected, aborted or restoration pending. Cleared by a successful command. |
 | EVCC Entladesperre aktiv | Haltemodus (2) einschließlich der 30-Sekunden-Pause | Hold mode (2), including the 30-second pause |
@@ -40,9 +52,9 @@ Back up and replace the component as described below. Keep competing automations
 
 Under hoymiles/evcc/FIRST_SERIAL the bridge publishes power in W (positive discharge), capacity in kWh, weighted soc in percent and requested mode every 5 seconds. Send non-retained numeric commands to set. Mode 1 restores the previous EMS mode after the transition described above, 2 holds at zero or tracks surplus with an optional grid sensor (W, positive import, 100 W margin), 3 requests charging. Transient import is possible during surplus tracking. Other values release control. Mode is not hardware acknowledgement.
 
-The watchdog repeats active commands every 15 seconds. The bridge checks every 5 seconds and attempts zero power and EMS restoration after 45 seconds without renewal or 60 seconds without fresh SOC or power from any member. A live EMS report within 5 minutes is required to take control. Retained replays are ignored. While disconnected restoration waits for reconnection. A Home Assistant crash loses the saved mode. Verify the device timeout and restore the EMS manually if needed. Direct MQTT publishers bypass the integration lock.
+The watchdog repeats active commands every 15 seconds. The bridge checks every 5 seconds and attempts zero power and EMS restoration after 45 seconds without renewal or 60 seconds without fresh SOC or power from any member. A recent live EMS report takes priority over recovery data. Retained replays are ignored. While disconnected restoration waits for reconnection. Verify the device timeout and restore the EMS manually if needed. Direct MQTT publishers bypass the integration lock.
 
-**Grenzen der Beta** – Der gemeldete Modus bestätigt keine Geräteaktion. Nach 45 Sekunden ohne EVCC-Signal oder 60 Sekunden ohne aktuelle Leistung oder SOC versucht die Integration beim nächsten 5-Sekunden-Check, auf 0 W und den vorherigen EMS-Modus zurückzustellen. Dafür muss MQTT erreichbar sein. Bei einem HA-Absturz geht der gespeicherte Modus verloren. Prüfe dann den EMS-Modus am Gerät. Direkte MQTT-Befehle anderer Anwendungen kann die Integration nicht sperren.
+**Grenzen der Beta** – Der gemeldete Modus bestätigt keine Geräteaktion. Nach 45 Sekunden ohne EVCC-Signal oder 60 Sekunden ohne aktuelle Leistung oder SOC versucht die Integration beim nächsten 5-Sekunden-Check, auf 0 W und den vorherigen EMS-Modus zurückzustellen. Dafür muss MQTT erreichbar sein. Prüfe nach einem HA-Absturz den EMS-Modus am Gerät. Direkte MQTT-Befehle anderer Anwendungen kann die Integration nicht sperren.
 
 ## Installation and rollback
 
