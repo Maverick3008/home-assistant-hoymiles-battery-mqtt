@@ -126,7 +126,7 @@ class TestEvcc:
         def read(key):
             return h.evcc.diagnostics["evcc_" + key]
 
-        assert len(h.evcc.diagnostics) == 8
+        assert len(h.evcc.diagnostics) == 10
         assert read("last_command") is None
         asyncio.run(send(h, "3", True))
         assert not read("connected")
@@ -237,6 +237,98 @@ class TestEvcc:
         assert not h.evcc.failsafe
 
 
+    def test_isolated_timeouts(self):
+        async def run():
+            h = simulate(evcc_watts=1200)
+            e = h.evcc
+            await send(h, "3")
+            for n in range(15):
+                e.last_write = -float("inf")
+                self.publish.side_effect = [TimeoutError(), None]
+                await send(h, "3")
+                deadline = e.deadline
+                timer = e.retry_timer
+                timer.cancel()
+                await e.retry(timer)
+                assert e.deadline == deadline and e.requested == 1200
+                assert not e.retries and not e.failsafe
+                assert e.diagnostics["evcc_write_errors"] == n + 1
+                assert e.diagnostics["evcc_last_write_error"] is not None
+            assert "general" not in [v for _, v in self.messages()]
+        asyncio.run(run())
+
+    def test_retry_limit(self):
+        async def run():
+            h = simulate()
+            self.publish.side_effect = [None] + [TimeoutError()] * 4 + [None, None]
+            await send(h, "3")
+            for n in range(3):
+                timer = h.evcc.retry_timer
+                timer.cancel()
+                await h.evcc.retry(timer)
+            assert h.evcc.reason == "write" and h.evcc.failures == 4
+            assert not h.evcc.previous and h.evcc.retry_timer is None
+            assert [v for _, v in self.messages()][-2:] == ["0.0", "general"]
+        asyncio.run(run())
+
+    def test_slow_write_and_stop(self):
+        async def run():
+            for stop in (True, False):
+                h = simulate()
+                with patch.object(h, "_write_power_control", side_effect=slow_write), patch(
+                    "custom_components.hoymiles_mqtt_battery.evcc.WRITE_TIMEOUT", 0.01
+                ):
+                    await send(h, "3")
+                timer = h.evcc.retry_timer
+                assert timer and h.evcc.failures == 1
+                if stop:
+                    await send(h, "1")
+                else:
+                    h.evcc.deadline = 0
+                    timer.cancel()
+                await h.evcc.retry(timer)
+                assert not h.evcc.retry_timer
+                assert "-500.0" not in [v for _, v in self.messages()]
+                if stop:
+                    assert h.evcc.hold_until and self.messages()[-1][1] == "0.0"
+                else:
+                    assert h.evcc.reason == "timeout" and not h.evcc.previous
+
+        async def slow_write(*args):
+            await asyncio.sleep(10)
+        asyncio.run(run())
+
+    def test_restart_return_mode(self):
+        async def run():
+            store = Mock(async_load=AsyncMock(return_value=None))
+            h = simulate()
+            await h.evcc.load_recovery(store)
+            await send(h, "3")
+            record = store.async_delay_save.call_args.args[0]()
+            assert record["modes"] == {"B": "general"}
+            for case in ("expired", "different", "missing", "valid"):
+                self.publish.reset_mock()
+                h = simulate()
+                h.evcc.reported.clear()
+                h._values["B"].pop("ems_mode", None)
+                if case == "missing":
+                    h.evcc.seen.clear()
+                store.async_load.return_value = dict(record, **{
+                    "expired": {"at": record["at"] - 301},
+                    "different": {"group": []},
+                }.get(case, {}))
+                await h.evcc.load_recovery(store)
+                await send(h, "3", True)
+                self.publish.assert_not_awaited()
+                await send(h, "3")
+                if case == "valid":
+                    assert h.evcc.previous == {"B": "general"}
+                    assert self.messages()[-1][1] == "-500.0"
+                else:
+                    self.publish.assert_not_awaited()
+        asyncio.run(run())
+
+
 def test_platforms_evcc():
     from custom_components.hoymiles_mqtt_battery import sensor, binary_sensor
     for enabled in (True, False):
@@ -247,9 +339,9 @@ def test_platforms_evcc():
             for platform in (sensor, binary_sensor):
                 asyncio.run(platform.async_setup_entry(h.hass, entry, entities.extend))
         diagnostics = [e for e in entities if "_evcc_" in e.unique_id]
-        assert len(diagnostics) == (8 if enabled else 0)
+        assert len(diagnostics) == (10 if enabled else 0)
         if enabled:
-            assert len({e.unique_id for e in diagnostics}) == 8
+            assert len({e.unique_id for e in diagnostics}) == 10
             for entity in diagnostics:
                 assert entity.device_info["identifiers"] == {("hoymiles_mqtt_battery", "group_abc")}
                 if isinstance(entity, binary_sensor.EvccStatus):

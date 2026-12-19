@@ -128,6 +128,12 @@
           "restore": "EMS-Rückstellung ausstehend"
         }
       },
+      "evcc_write_errors": {
+        "name": "EVCC MQTT-Schreibfehler seit Start"
+      },
+      "evcc_last_write_error": {
+        "name": "EVCC Letzter MQTT-Schreibfehler"
+      },
       "evcc_mode": {
         "name": "EVCC Betriebsmodus",
         "state": {

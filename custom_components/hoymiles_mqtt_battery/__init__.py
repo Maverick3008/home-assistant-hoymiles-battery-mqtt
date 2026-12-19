@@ -5,6 +5,7 @@ from typing import Any
 import asyncio
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
 
 from .const import DATA_HUB, DOMAIN, PLATFORMS
 from .hub import HoymilesMqttHub
@@ -20,6 +21,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hub = HoymilesMqttHub(hass, entry_config(entry))
     entry.runtime_data = hub
     try:
+        if hub.evcc:
+            await hub.evcc.load_recovery(Store(hass, 1, f"{DOMAIN}.evcc.{entry.entry_id}"))
         await hub.async_start()
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     except (Exception, asyncio.CancelledError):

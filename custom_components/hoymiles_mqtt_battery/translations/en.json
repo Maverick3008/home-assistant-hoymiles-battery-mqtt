@@ -128,6 +128,12 @@
           "restore": "EMS restoration pending"
         }
       },
+      "evcc_write_errors": {
+        "name": "EVCC MQTT write failures since startup"
+      },
+      "evcc_last_write_error": {
+        "name": "EVCC Last MQTT write failure"
+      },
       "evcc_mode": {
         "name": "EVCC Operating mode",
         "state": {

@@ -249,6 +249,8 @@ class HoymilesMqttHub:
         async with self.control_lock:
             if self.evcc and self.evcc.previous:
                 raise ValueError("EVCC controls this group. Return to normal first.")
+            if self.evcc:
+                self.evcc.checkpoint({})
             await self._write_ems_mode(serial, mode)
 
     async def _write_ems_mode(self, serial: str, mode: str) -> None:
@@ -267,6 +269,8 @@ class HoymilesMqttHub:
         async with self.control_lock:
             if self.evcc and self.evcc.previous:
                 raise ValueError("EVCC controls this group. Return to normal first.")
+            if self.evcc:
+                self.evcc.checkpoint({})
             await self._write_power_control(serial, value)
 
     async def _write_power_control(self, serial: str, value: float) -> None:
