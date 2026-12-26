@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+- Connect each Home Assistant battery group to evcc over MQTT. Publish power, weighted SOC and capacity. Support normal mode, discharge hold with optional PV surplus charging, and grid charging with a configurable group limit (500 W by default).
+- Add ten group diagnostics, including the last command timestamp, requested power, MQTT errors and restoration status.
+- Hold at 0 W for 30 seconds when grid charging returns to normal. Retry failed writes up to three times while connected with fresh data. Attempt to restore the previous EMS mode if commands expire or telemetry goes stale.
+- Recover a recent EMS return mode after a restart for matching devices. Resuming control requires fresh readings and a new command.
+- Upgrade from 0.3.0 or 0.4.0-beta.4 by restarting Home Assistant after installation. Keep your integration entry and any existing evcc meter. The control code is unchanged from beta 4.
+
 ## 0.3.0
 
 - Separate individual battery, AC port and system measurements. Combined sensors show group state of charge, power, stored energy and temperatures.

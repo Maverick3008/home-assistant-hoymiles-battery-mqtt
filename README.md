@@ -2,15 +2,17 @@
 
 Home Assistant custom integration for Hoymiles MS-A2 and HiBattery AC batteries via MQTT.
 
-**evcc beta** · [Add a home battery](docs/evcc.md) · [Deutsche Anleitung](docs/evcc.de.md)
+[Deutsch](README.de.md) · [evcc setup](docs/evcc.md) · [Diagnostics](docs/evcc-diagnostics.md) · [Changelog](CHANGELOG.md)
 
-## Version 0.3.0
+## Version 0.4.0
 
-Battery and group readings are shown separately. Enable optional sensors and select the system source in the integration options. Daily and cumulative energy is now in **kWh**, while power stays in **W**. If your templates already convert these sensors from Wh to kWh, remove that conversion. See the [changelog](CHANGELOG.md) for details.
+The optional evcc bridge exposes one home battery per Home Assistant entry. It reports capacity, capacity-weighted state of charge and power over MQTT. You can let evcc hold discharge or charge from the grid. The default charging limit is **500 W for the entire group**.
 
-## Battery control
+Update in HACS, restart Home Assistant and keep your existing entry. If you already use the bridge, keep your evcc meter. For a new setup, follow the [guide](docs/evcc.md) and verify readings before enabling commands. Disable competing power automations.
 
-This release adds writable entities for each individual battery:
+## Manual battery control
+
+Each individual battery has these controls:
 
 - `select`: EMS mode (`general`, `mqtt_ctrl`, `tou_plan`)
 - `number`: charge/discharge power from `-2000 W` to `+2000 W`

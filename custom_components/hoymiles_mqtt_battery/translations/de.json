@@ -11,6 +11,9 @@
           "create_group_sensors": "Gruppensensoren erstellen",
           "create_individual_split_power": "Getrennte Leistungs-Sensoren je Akku erstellen",
           "enable_diagnostics": "Diagnosesensoren erstellen",
+          "evcc_enabled": "EVCC über MQTT aktivieren (Beta)",
+          "evcc_watts": "EVCC Ladegrenze der Gruppe (1–2000 W)",
+          "evcc_grid": "Optionaler Netzsensor für PV-Laden bei Entladesperre (sensor.…, W, Bezug positiv)",
           "source": "Systemquelle (auto, independent oder Master-Seriennummer)",
           "electrical": "Elektrische Messwerte",
           "counters": "Energiezähler je Anschluss (kWh, Beta)",
@@ -68,6 +71,9 @@
           "create_group_sensors": "Gruppensensoren erstellen",
           "create_individual_split_power": "Getrennte Leistungs-Sensoren je Akku erstellen",
           "enable_diagnostics": "Diagnosesensoren erstellen",
+          "evcc_enabled": "EVCC über MQTT aktivieren (Beta)",
+          "evcc_watts": "EVCC Ladegrenze der Gruppe (1–2000 W)",
+          "evcc_grid": "Optionaler Netzsensor für PV-Laden bei Entladesperre (sensor.…, W, Bezug positiv)",
           "source": "Systemquelle (auto, independent oder Master-Seriennummer)",
           "electrical": "Elektrische Messwerte",
           "counters": "Energiezähler je Anschluss (kWh, Beta)",
@@ -108,6 +114,40 @@
   },
   "entity": {
     "sensor": {
+      "evcc_failsafe_reason": {
+        "name": "EVCC Grund der Sicherheitsabschaltung",
+        "state": {
+          "none": "Kein Fehler",
+          "command": "Ungültiger Befehl",
+          "timeout": "Steuerbefehl abgelaufen",
+          "mqtt": "MQTT getrennt",
+          "telemetry": "Messwerte fehlen oder sind veraltet",
+          "target": "Steuerziel fehlt",
+          "ems": "EMS-Modus fehlt, ist veraltet oder ungeeignet",
+          "write": "Steuerbefehl fehlgeschlagen",
+          "restore": "EMS-Rückstellung ausstehend"
+        }
+      },
+      "evcc_write_errors": {
+        "name": "EVCC MQTT-Schreibfehler seit Start"
+      },
+      "evcc_last_write_error": {
+        "name": "EVCC Letzter MQTT-Schreibfehler"
+      },
+      "evcc_mode": {
+        "name": "EVCC Betriebsmodus",
+        "state": {
+          "normal": "Normalbetrieb",
+          "holddischarge": "Entladesperre",
+          "charge": "Netzladung"
+        }
+      },
+      "evcc_requested_power": {
+        "name": "EVCC Angeforderte Ladeleistung"
+      },
+      "evcc_last_command": {
+        "name": "EVCC Letzter Steuerbefehl"
+      },
       "soc": {
         "name": "Ladezustand"
       },
@@ -317,6 +357,18 @@
       }
     },
     "binary_sensor": {
+      "evcc_active": {
+        "name": "EVCC Steuerung aktiv"
+      },
+      "evcc_connected": {
+        "name": "EVCC Verbindung aktiv"
+      },
+      "evcc_failsafe": {
+        "name": "EVCC Sicherheitsabschaltung aktiv"
+      },
+      "evcc_hold": {
+        "name": "EVCC Entladesperre aktiv"
+      },
       "heat": {
         "name": "Batterieheizung"
       },

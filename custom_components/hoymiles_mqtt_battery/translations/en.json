@@ -11,6 +11,9 @@
           "create_group_sensors": "Create group sensors",
           "create_individual_split_power": "Create separated Power from/to sensors per battery",
           "enable_diagnostics": "Create diagnostic sensors",
+          "evcc_enabled": "Enable evcc via MQTT (beta)",
+          "evcc_watts": "evcc group charge limit (1–2000 W)",
+          "evcc_grid": "Optional grid sensor for surplus during hold (sensor.…, W, import positive)",
           "source": "System source (auto, independent or master serial)",
           "electrical": "Electrical measurements",
           "counters": "Port energy counters (kWh, beta)",
@@ -68,6 +71,9 @@
           "create_group_sensors": "Create group sensors",
           "create_individual_split_power": "Create separated Power from/to sensors per battery",
           "enable_diagnostics": "Create diagnostic sensors",
+          "evcc_enabled": "Enable evcc via MQTT (beta)",
+          "evcc_watts": "evcc group charge limit (1–2000 W)",
+          "evcc_grid": "Optional grid sensor for surplus during hold (sensor.…, W, import positive)",
           "source": "System source (auto, independent or master serial)",
           "electrical": "Electrical measurements",
           "counters": "Port energy counters (kWh, beta)",
@@ -108,6 +114,40 @@
   },
   "entity": {
     "sensor": {
+      "evcc_failsafe_reason": {
+        "name": "EVCC fail-safe reason",
+        "state": {
+          "none": "No fault",
+          "command": "Invalid command",
+          "timeout": "Command expired",
+          "mqtt": "MQTT disconnected",
+          "telemetry": "Missing or stale readings",
+          "target": "No control target",
+          "ems": "Missing, stale or incompatible EMS mode",
+          "write": "Control write failed",
+          "restore": "EMS restoration pending"
+        }
+      },
+      "evcc_write_errors": {
+        "name": "EVCC MQTT write failures since startup"
+      },
+      "evcc_last_write_error": {
+        "name": "EVCC Last MQTT write failure"
+      },
+      "evcc_mode": {
+        "name": "EVCC Operating mode",
+        "state": {
+          "normal": "Normal",
+          "holddischarge": "Discharge hold",
+          "charge": "Grid charging"
+        }
+      },
+      "evcc_requested_power": {
+        "name": "EVCC Requested charge power"
+      },
+      "evcc_last_command": {
+        "name": "EVCC Last command"
+      },
       "soc": {
         "name": "State of Charge"
       },
@@ -317,6 +357,18 @@
       }
     },
     "binary_sensor": {
+      "evcc_active": {
+        "name": "EVCC Control active"
+      },
+      "evcc_connected": {
+        "name": "EVCC Command signal active"
+      },
+      "evcc_failsafe": {
+        "name": "EVCC Fail-safe active"
+      },
+      "evcc_hold": {
+        "name": "EVCC Discharge hold active"
+      },
       "heat": {
         "name": "Battery heating"
       },

@@ -5,13 +5,14 @@ from dataclasses import dataclass
 from typing import Any
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorEntityDescription, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import PERCENTAGE, UnitOfEnergy, UnitOfPower, UnitOfTemperature
+from homeassistant.const import EntityCategory, PERCENTAGE, UnitOfEnergy, UnitOfPower, UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import *
 from .hub import HoymilesMqttHub
+from .evcc import FAULTS
 
 @dataclass(frozen=True, kw_only=True)
 class Desc(SensorEntityDescription):
@@ -53,6 +54,22 @@ GROUP_DESCS = (
     Desc(key=GROUP_VALUE_BATTERY_STATE, translation_key=GROUP_VALUE_BATTERY_STATE, device_class=SensorDeviceClass.ENUM, icon="mdi:battery-clock", options=BATTERY_STATES, value_fn=group_value(GROUP_VALUE_BATTERY_STATE)),
 )
 
+def evcc_desc(key, device_class, **kwargs):
+    return Desc(key=key, translation_key=key, device_class=device_class,
+                entity_category=EntityCategory.DIAGNOSTIC,
+                value_fn=lambda hub, _: hub.evcc.diagnostics[key], **kwargs)
+
+
+EVCC_DESCS = (
+    evcc_desc("evcc_write_errors", None),
+    evcc_desc("evcc_last_write_error", SensorDeviceClass.TIMESTAMP),
+    evcc_desc("evcc_failsafe_reason", SensorDeviceClass.ENUM, options=list(FAULTS)),
+    evcc_desc("evcc_mode", SensorDeviceClass.ENUM, options=["normal", "holddischarge", "charge"]),
+    evcc_desc("evcc_requested_power", SensorDeviceClass.POWER, native_unit_of_measurement=UnitOfPower.WATT),
+    evcc_desc("evcc_last_command", SensorDeviceClass.TIMESTAMP),
+)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     hub = entry.runtime_data
     config = hub.config
@@ -66,6 +83,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         registry = er.async_get(hass)
         group_key = _group_key(registry, entry.entry_id)
         entities.extend(GroupSensor(hub, entry, desc, group_key) for desc in (*GROUP_DESCS, *extra(config, True)))
+    if hub.evcc:
+        group_key = _group_key(er.async_get(hass), entry.entry_id)
+        entities.extend(GroupSensor(hub, entry, desc, group_key) for desc in EVCC_DESCS)
     async_add_entities(entities)
 
 class BaseSensor(SensorEntity):
@@ -83,7 +103,8 @@ class BaseSensor(SensorEntity):
             self._previous = value
             self.async_write_ha_state()
     @property
-    def available(self): return self.native_value is not None
+    def available(self):
+        return self.entity_description.key in ("evcc_last_command", "evcc_last_write_error") or self.native_value is not None
 
 class BatterySensor(BaseSensor):
     def __init__(self, hub, entry, serial, desc):

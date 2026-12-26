@@ -1,6 +1,7 @@
 """MQTT hub for Hoymiles MQTT Battery."""
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from datetime import timedelta
 import json
@@ -12,6 +13,7 @@ from homeassistant.components import mqtt
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.event import async_track_time_interval
 
+from .evcc import EvccBridge
 from .const import PORTS, METRICS, SYSTEM_FIELDS, SYSTEM_ENERGY
 from .const import (
     BATTERY_STATE_CHARGE,
@@ -81,6 +83,9 @@ class HoymilesMqttHub:
             normalized[CONF_SERIAL] = serial
             self._battery_config_by_serial[serial] = normalized
             self._values.setdefault(serial, {})
+
+        self.control_lock = asyncio.Lock()
+        self.evcc = EvccBridge(self) if config.get("evcc_enabled") and self.batteries else None
 
     @staticmethod
     def normalize_serial(serial: str) -> str:
@@ -217,7 +222,12 @@ class HoymilesMqttHub:
             await self._subscribe(serial, SYSTEM_TOPIC)
         self._unsubscribers.append(async_track_time_interval(self.hass, self._async_keepalive, KEEPALIVE_INTERVAL))
 
+        if self.evcc:
+            await self.evcc.start()
+
     async def async_stop(self) -> None:
+        if self.evcc:
+            await self.evcc.stop()
         for unsubscribe in self._unsubscribers:
             unsubscribe()
         self._unsubscribers.clear()
@@ -228,12 +238,22 @@ class HoymilesMqttHub:
 
         @callback
         def message_received(message: Any) -> None:
+            if self.evcc and message.retain:
+                return
             self._handle_message(serial, suffix, message.payload)
 
         unsubscribe = await mqtt.async_subscribe(self.hass, topic, message_received, qos=0)
         self._unsubscribers.append(unsubscribe)
 
     async def async_set_ems_mode(self, serial: str, mode: str) -> None:
+        async with self.control_lock:
+            if self.evcc and self.evcc.previous:
+                raise ValueError("EVCC controls this group. Return to normal first.")
+            if self.evcc:
+                self.evcc.checkpoint({})
+            await self._write_ems_mode(serial, mode)
+
+    async def _write_ems_mode(self, serial: str, mode: str) -> None:
         serial = self.normalize_serial(serial)
         await mqtt.async_publish(
             self.hass,
@@ -246,6 +266,14 @@ class HoymilesMqttHub:
         self._notify_listeners()
 
     async def async_set_power_control(self, serial: str, value: float) -> None:
+        async with self.control_lock:
+            if self.evcc and self.evcc.previous:
+                raise ValueError("EVCC controls this group. Return to normal first.")
+            if self.evcc:
+                self.evcc.checkpoint({})
+            await self._write_power_control(serial, value)
+
+    async def _write_power_control(self, serial: str, value: float) -> None:
         """Set battery power. Positive discharges; negative charges, per Hoymiles."""
         serial = self.normalize_serial(serial)
         value = float(value)
@@ -263,6 +291,12 @@ class HoymilesMqttHub:
         self._notify_listeners()
 
     async def _async_keepalive(self, _now: Any) -> None:
+        async with self.control_lock:
+            if self.evcc and self.evcc.previous:
+                return
+            await self._repeat_manual()
+
+    async def _repeat_manual(self):
         """Repeat the power command before Hoymiles' one-minute timeout."""
         for battery in self.batteries:
             serial = battery[CONF_SERIAL]
@@ -271,7 +305,7 @@ class HoymilesMqttHub:
                 continue
             value = values.get(VALUE_POWER_CONTROL)
             if value is not None:
-                await self.async_set_power_control(serial, float(value))
+                await self._write_power_control(serial, float(value))
 
     @callback
     def async_add_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
@@ -301,6 +335,8 @@ class HoymilesMqttHub:
         if not isinstance(data, dict):
             return
 
+        if self.evcc:
+            self.evcc.observe(serial, suffix, data)
         values = self._values.setdefault(serial, {})
         if suffix == QUICK_TOPIC:
             for field in ("grid_on_p", "grid_off_p"):

@@ -1,12 +1,12 @@
 # Hoymiles als Hausbatterie in evcc hinzufügen
 
-Diese Anleitung gilt für **Hoymiles MQTT Battery ab [v0.4.0-beta.2](https://github.com/Maverick3008/home-assistant-hoymiles-battery-mqtt/releases/tag/v0.4.0-beta.2)** und evcc mit Unterstützung für `batteryModes` und `watchdog` (z. B. 0.321.0). Die stabile Integration 0.3.0 enthält die Schnittstelle noch nicht.
+Diese Anleitung gilt für **Hoymiles MQTT Battery ab Version 0.4.0** und evcc mit Unterstützung für `batteryModes` und `watchdog` (z. B. 0.321.0).
 
 **Ein Eintrag in Home Assistant entspricht einer Hausbatterie in evcc.** Bei zwei Akkus im selben Eintrag erhält evcc den kapazitätsgewichteten Ladestand, die Summe der Leistungen und die Gesamtkapazität. Lege die Gruppe nur einmal an. Ist sie bereits vorhanden, bearbeite den bestehenden Eintrag.
 
 ## 1. Home Assistant vorbereiten
 
-1. Sichere die vorhandene Installation. Wähle in HACS bzw. im Marketplace bei **Hoymiles MQTT Battery** die Vorabversion aus. Starte Home Assistant nach der Installation neu. Behalte den vorhandenen Integrationseintrag.
+1. Sichere die vorhandene Installation. Wähle in HACS bzw. im Marketplace bei **Hoymiles MQTT Battery** die stabile Version aus. Starte Home Assistant nach der Installation neu. Behalte den vorhandenen Integrationseintrag.
 2. Öffne **Einstellungen → Geräte & Dienste → Hoymiles MQTT Battery** und dort die Optionen des Eintrags. Prüfe für jeden Akku die Kapazität in kWh und wähle die **Systemquelle** anhand der Tabelle.
 3. Deaktiviere bisherige Automationen, die den EMS-Modus, die Leistung oder den Batteriemodus von evcc setzen. Prüfe auch andere MQTT-Sender. Lasse den steuerbaren Akku vor der ersten Übernahme in `general` oder `tou_plan`. Die Integration schaltet bei Bedarf selbst auf `mqtt_ctrl`.
 4. Aktiviere **EVCC über MQTT** und speichere die Einstellungen. Die Ladegrenze gilt für die gesamte Gruppe. Die Voreinstellung beträgt 500 W. Wähle einen Wert, den die Geräte und der Anschluss zulassen. Der optionale Netzsensor ist für das zeitgesteuerte Netzladen entbehrlich.
@@ -91,4 +91,4 @@ Auf der **Batterie-Seite → Netzladen** in evcc lässt sich anschließend das P
 - **Verbindung aktiv ist aus** – Im Normalbetrieb ist das nach 45 Sekunden ohne Befehl üblich. Bei aktiver Steuerung erneuert der Watchdog den Befehl alle 15 Sekunden. Verwende für Befehle immer `retained: false`.
 - **Sicherheitsabschaltung aktiv** – Prüfe Messwerte, MQTT und EMS-Modus am Gerät. Bei ausbleibender Erneuerung versucht die Integration nach 45 Sekunden, die Leistung auf null zu setzen und den alten Modus wiederherzustellen. Dazu muss der Broker erreichbar sein. Kontrolliere den Modus nach einem Ausfall manuell.
 
-[Diagnose-Entitäten der Beta](https://github.com/Maverick3008/home-assistant-hoymiles-battery-mqtt/blob/v0.4.0-beta.2/BETA.md) · [Benutzerdefinierte Geräte in evcc](https://docs.evcc.io/de/user-defined-devices/) · [Hausbatterie und Netzladen](https://docs.evcc.io/de/features/battery/)
+[Diagnose und Wiederanlauf](evcc-diagnostics.md) · [Benutzerdefinierte Geräte in evcc](https://docs.evcc.io/de/user-defined-devices/) · [Hausbatterie und Netzladen](https://docs.evcc.io/de/features/battery/)

@@ -2,13 +2,15 @@
 
 Home-Assistant-Custom-Integration für Hoymiles MS-A2 und HiBattery AC per MQTT.
 
-**evcc-Beta** · [Hausbatterie in evcc hinzufügen](docs/evcc.de.md) · [Vorlage für die Oberfläche](examples/evcc-ui.yaml) · [Vorlage für evcc.yaml](examples/evcc.yaml)
+[English](README.md) · [Hausbatterie in evcc hinzufügen](docs/evcc.de.md) · [Vorlage für die Oberfläche](examples/evcc-ui.yaml) · [Vorlage für evcc.yaml](examples/evcc.yaml)
 
-## Version 0.3.0
+## Version 0.4.0
 
-Einzelakku- und Gruppenwerte werden getrennt angezeigt. Optionale Sensoren und die Systemquelle lassen sich in den Integrationsoptionen einstellen. Tages- und Gesamtenergie werden jetzt in **kWh** angezeigt, Leistung weiterhin in **W**. Falls eigene Vorlagen bisher von Wh in kWh umrechnen, entferne diese Umrechnung. Details stehen im [Changelog](CHANGELOG.md).
+Über die optionale MQTT-Schnittstelle erkennt evcc jeden Home-Assistant-Eintrag als eine Hausbatterie. Es erhält Kapazität, kapazitätsgewichteten Ladestand und Leistung. evcc kann die Entladung sperren oder aus dem Netz laden. Die voreingestellte Ladegrenze beträgt **500 W für die gesamte Gruppe**.
 
-## Akkusteuerung
+Aktualisiere die Integration in HACS, starte Home Assistant neu und behalte den vorhandenen Eintrag. Wer evcc bereits nutzt, behält auch den bestehenden Batteriezähler. Bei der Ersteinrichtung zuerst die Messwerte prüfen und konkurrierende Steuerungen deaktivieren. Weitere Hinweise findest du in der [Diagnose](docs/evcc-diagnostics.md) und im [Changelog](CHANGELOG.md).
+
+## Manuelle Akkusteuerung
 
 Pro einzelnem Akku:
 
